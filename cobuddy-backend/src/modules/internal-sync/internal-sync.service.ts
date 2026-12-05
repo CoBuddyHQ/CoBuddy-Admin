@@ -589,6 +589,8 @@ export class InternalSyncService {
       kycDocumentTypes,
       communicationStyles,
       activityPaces,
+      appLanguages,
+      notificationCategories,
     ] = await Promise.all([
       this.prisma.city.findMany({
         where: { active: true },
@@ -610,6 +612,8 @@ export class InternalSyncService {
       this.prisma.kYCDocumentType.findMany({ where: { active: true }, orderBy: { code: 'asc' } }),
       this.prisma.communicationStyleOption.findMany({ where: { active: true } }),
       this.prisma.activityPaceOption.findMany({ where: { active: true } }),
+      this.prisma.appLanguage.findMany({ where: { active: true }, orderBy: { name: 'asc' } }),
+      this.prisma.notificationCategoryOption.findMany({ where: { active: true } }),
     ]);
 
     return {
@@ -625,6 +629,7 @@ export class InternalSyncService {
         areas: areas.map((a) => ({ id: a.id, name: a.name, cityId: a.cityId })),
         interests: interests.map((i) => ({ id: i.id, name: this.cityLabel(i.name), category: i.type, icon: i.icon })),
         languages: languages.map((l) => ({ code: l.code, name: this.cityLabel(l.name) })),
+        appLanguages: appLanguages.map((al) => ({ id: al.id, code: al.code, name: al.name })),
         venues: venues.map((v) => ({
           id: v.id,
           name: v.name,
@@ -655,6 +660,7 @@ export class InternalSyncService {
         reviewTags,
         disputeReasons,
         cancellationReasons,
+        notificationCategories,
         placeTypes,
         sessionDurations,
         defaults,

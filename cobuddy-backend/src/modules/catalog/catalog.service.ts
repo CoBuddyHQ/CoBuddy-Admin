@@ -3,10 +3,12 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, FraudFlagStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.module';
+import { MasterDataService } from '@/modules/master-data/master-data.service';
 import { AuthStaffPayload } from '@/common/decorators/current-user.decorator';
 import { cityWhere, requireCity, requireGlobal, scopedCities } from '@/common/auth/city-scope';
 import { label } from '@/common/utils/localized-label';
@@ -19,18 +21,23 @@ import {
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    @Optional() private readonly masterData?: MasterDataService,
+  ) {}
 
   async config(key: string, fallback: Prisma.InputJsonValue) {
     return (await this.db.appConfig.findUnique({ where: { configKey: key } }))?.value ?? fallback;
   }
   async saveConfig(key: string, value: Prisma.InputJsonValue, user: AuthStaffPayload) {
     requireGlobal(user);
-    return this.db.appConfig.upsert({
+    const saved = await this.db.appConfig.upsert({
       where: { configKey: key },
       create: { configKey: key, value },
       update: { value },
     });
+    this.masterData?.invalidateBundleCache();
+    return saved;
   }
   async cities(user: AuthStaffPayload) {
     const ids = scopedCities(user);
@@ -57,7 +64,7 @@ export class CatalogService {
   async createEvent(input: EventInput, user: AuthStaffPayload) {
     requireCity(user, input.cityId);
     await this.db.city.findUniqueOrThrow({ where: { id: input.cityId } });
-    return this.db.specialEvent.create({
+    const created = await this.db.specialEvent.create({
       data: {
         cityId: input.cityId,
         title: { en: input.title },
@@ -68,6 +75,8 @@ export class CatalogService {
         endDate: new Date(input.endDate),
       },
     });
+    this.masterData?.invalidateBundleCache();
+    return created;
   }
   async eventActive(id: string, active: boolean, user: AuthStaffPayload) {
     const result = await this.db.specialEvent.updateMany({
@@ -75,6 +84,7 @@ export class CatalogService {
       data: { active },
     });
     if (!result.count) throw new NotFoundException('Event not found');
+    this.masterData?.invalidateBundleCache();
     return { id, active };
   }
   async weights() {
@@ -114,6 +124,7 @@ export class CatalogService {
       create: data,
       update: data,
     });
+    this.masterData?.invalidateBundleCache();
     return input;
   }
   async promoted(user: AuthStaffPayload) {
@@ -189,9 +200,14 @@ export class CatalogService {
       lat: input.latitude,
       lng: input.longitude,
     };
-    if (!id) return this.db.venue.create({ data });
+    if (!id) {
+      const created = await this.db.venue.create({ data });
+      this.masterData?.invalidateBundleCache();
+      return created;
+    }
     const result = await this.db.venue.updateMany({ where: { id, ...cityWhere(user) }, data });
     if (!result.count) throw new NotFoundException('Venue not found');
+    this.masterData?.invalidateBundleCache();
     return { id };
   }
   async venueActive(id: string, active: boolean, user: AuthStaffPayload) {
@@ -200,10 +216,11 @@ export class CatalogService {
       data: { active },
     });
     if (!result.count) throw new NotFoundException('Venue not found');
+    this.masterData?.invalidateBundleCache();
     return { id, active };
   }
   async deleteVenue(id: string, user: AuthStaffPayload) {
-    return this.db.$transaction(async (tx) => {
+    const deleted = await this.db.$transaction(async (tx) => {
       const venue = await tx.venue.findFirst({ where: { id, ...cityWhere(user) } });
       if (!venue) throw new NotFoundException('Venue not found');
       if (await tx.booking.count({ where: { venueId: id } }))
@@ -213,6 +230,8 @@ export class CatalogService {
       await tx.venue.delete({ where: { id } });
       return { id };
     });
+    this.masterData?.invalidateBundleCache();
+    return deleted;
   }
   async launches(user: AuthStaffPayload) {
     return (
@@ -284,7 +303,10 @@ export class CatalogService {
         return tx.cityLaunch.update({ where: { id }, data: { status } });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    ).then((res) => {
+      this.masterData?.invalidateBundleCache();
+      return res;
+    });
   }
   async checklist(id: string, taskId: string, completed: boolean, user: AuthStaffPayload) {
     return this.db.$transaction(

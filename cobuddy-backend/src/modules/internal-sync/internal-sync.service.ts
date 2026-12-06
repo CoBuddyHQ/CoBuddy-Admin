@@ -572,6 +572,7 @@ export class InternalSyncService {
   }
 
   async getMasterDataBundle() {
+    const now = new Date();
     const [
       cities,
       areas,
@@ -591,6 +592,13 @@ export class InternalSyncService {
       activityPaces,
       appLanguages,
       notificationCategories,
+      appConfigs,
+      rankingConfig,
+      specialEvents,
+      cityLaunches,
+      publishedPolicies,
+      trainingModules,
+      announcements,
     ] = await Promise.all([
       this.prisma.city.findMany({
         where: { active: true },
@@ -606,7 +614,7 @@ export class InternalSyncService {
       this.prisma.disputeReason.findMany({ where: { active: true } }),
       this.prisma.cancellationReason.findMany({ where: { active: true } }),
       this.prisma.placeTypeConfig.findMany({ where: { isAllowed: true } }),
-      this.prisma.sessionDurationOption.findMany({ where: { active: true } }),
+      this.prisma.sessionDurationOption.findMany({ where: { active: true }, orderBy: { minutes: 'asc' } }),
       this.prisma.systemDefault.findUnique({ where: { id: 'singleton' } }),
       this.prisma.venue.findMany({ where: { active: true }, orderBy: { name: 'asc' } }),
       this.prisma.kYCDocumentType.findMany({ where: { active: true }, orderBy: { code: 'asc' } }),
@@ -614,7 +622,61 @@ export class InternalSyncService {
       this.prisma.activityPaceOption.findMany({ where: { active: true } }),
       this.prisma.appLanguage.findMany({ where: { active: true }, orderBy: { name: 'asc' } }),
       this.prisma.notificationCategoryOption.findMany({ where: { active: true } }),
+      this.prisma.appConfig
+        .findMany({
+          where: {
+            configKey: {
+              in: [
+                'admin-system-config',
+                'admin-app-config',
+                'platform.legal',
+                'discovery.ui',
+                'operations.waitlist',
+              ],
+            },
+          },
+        })
+        .catch(() => []),
+      this.prisma.discoveryRankingConfig.findUnique({ where: { id: 'singleton' } }).catch(() => null),
+      this.prisma.specialEvent
+        .findMany({
+          where: { active: true, endDate: { gte: now } },
+          include: { city: { select: { id: true, name: true, cityCode: true } } },
+          orderBy: { startDate: 'asc' },
+        })
+        .catch(() => []),
+      this.prisma.cityLaunch
+        .findMany({
+          include: { city: { select: { id: true, name: true, cityCode: true, state: true, active: true } } },
+          orderBy: { targetLaunchDate: 'asc' },
+        })
+        .catch(() => []),
+      this.prisma.policyDocument
+        .findMany({
+          where: { publishStatus: 'PUBLISHED' },
+          orderBy: { updatedAt: 'desc' },
+        })
+        .catch(() => []),
+      this.prisma.trainingModule
+        .findMany({
+          where: { active: true, publishStatus: 'PUBLISHED' },
+          orderBy: { createdAt: 'asc' },
+        })
+        .catch(() => []),
+      this.prisma.announcement
+        .findMany({
+          where: {
+            isPublished: true,
+            publishedAt: { lte: now },
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 25,
+        })
+        .catch(() => []),
     ]);
+
+    const configByKey = new Map<string, any>(appConfigs.map((row) => [row.configKey, row.value]));
 
     return {
       success: true,
@@ -623,12 +685,39 @@ export class InternalSyncService {
           id: c.id,
           cityCode: c.cityCode,
           name: this.cityLabel(c.name),
+          nameI18n: c.name,
           state: c.state,
-          areas: (c.areas || []).map((a) => ({ id: a.id, name: a.name })),
+          lat: c.lat,
+          lng: c.lng,
+          serviceHoursOpen: c.serviceHoursOpen || defaults?.serviceHoursOpen || '08:00',
+          serviceHoursClose: c.serviceHoursClose || defaults?.serviceHoursClose || '23:00',
+          areas: (c.areas || []).map((a) => ({
+            id: a.id,
+            cityId: a.cityId,
+            name: this.cityLabel(a.name),
+            nameI18n: a.name,
+          })),
         })),
-        areas: areas.map((a) => ({ id: a.id, name: a.name, cityId: a.cityId })),
-        interests: interests.map((i) => ({ id: i.id, name: this.cityLabel(i.name), category: i.type, icon: i.icon })),
-        languages: languages.map((l) => ({ code: l.code, name: this.cityLabel(l.name) })),
+        areas: areas.map((a) => ({
+          id: a.id,
+          name: this.cityLabel(a.name),
+          nameI18n: a.name,
+          cityId: a.cityId,
+        })),
+        interests: interests.map((i) => ({
+          id: i.id,
+          name: this.cityLabel(i.name),
+          nameI18n: i.name,
+          category: i.type,
+          icon: i.icon,
+          basePriceMultiplier: i.basePriceMultiplier,
+          multiplier: i.basePriceMultiplier,
+        })),
+        languages: languages.map((l) => ({
+          code: l.code,
+          name: this.cityLabel(l.name),
+          nameI18n: l.name,
+        })),
         appLanguages: appLanguages.map((al) => ({ id: al.id, code: al.code, name: al.name })),
         venues: venues.map((v) => ({
           id: v.id,
@@ -636,6 +725,7 @@ export class InternalSyncService {
           placeType: v.placeType,
           cityId: v.cityId,
           address: v.address,
+          photoUrl: v.photoUrl,
           lat: v.lat,
           lng: v.lng,
         })),
@@ -643,27 +733,118 @@ export class InternalSyncService {
           id: k.id,
           code: k.code,
           name: this.cityLabel(k.label),
+          labelI18n: k.label,
           requiresBackDoc: ['AADHAAR', 'DL', 'DRIVING_LICENSE', 'VOTER_ID'].includes(k.code.toUpperCase()),
         })),
         communicationStyles: communicationStyles.map((c) => ({
           id: c.id,
           code: c.code,
           label: this.cityLabel(c.label),
+          labelI18n: c.label,
         })),
         activityPaces: activityPaces.map((a) => ({
           id: a.id,
           code: a.code,
           label: this.cityLabel(a.label),
+          labelI18n: a.label,
         })),
-        ticketCategories,
-        incidentTypes,
-        reviewTags,
-        disputeReasons,
-        cancellationReasons,
-        notificationCategories,
+        ticketCategories: ticketCategories.map((t) => ({
+          ...t,
+          labelText: this.cityLabel(t.label),
+        })),
+        incidentTypes: incidentTypes.map((t) => ({
+          ...t,
+          labelText: this.cityLabel(t.label),
+        })),
+        reviewTags: reviewTags.map((t) => ({
+          ...t,
+          labelText: this.cityLabel(t.label),
+        })),
+        disputeReasons: disputeReasons.map((r) => ({
+          ...r,
+          labelText: this.cityLabel(r.label),
+        })),
+        cancellationReasons: cancellationReasons.map((r) => ({
+          ...r,
+          labelText: this.cityLabel(r.label),
+        })),
+        notificationCategories: notificationCategories.map((n) => ({
+          ...n,
+          labelText: this.cityLabel(n.label),
+        })),
         placeTypes,
-        sessionDurations,
+        sessionDurations: sessionDurations.map((d) => ({
+          ...d,
+          labelText: this.cityLabel(d.label),
+        })),
         defaults,
+        systemConfig: configByKey.get('admin-system-config') ?? null,
+        appConfig: configByKey.get('admin-app-config') ?? null,
+        legalSettings: configByKey.get('platform.legal') ?? null,
+        discoveryUi: configByKey.get('discovery.ui') ?? null,
+        waitlistConfig: configByKey.get('operations.waitlist') ?? null,
+        rankingConfig,
+        specialEvents: specialEvents.map((e) => ({
+          id: e.id,
+          cityId: e.cityId,
+          cityName: this.cityLabel(e.city?.name),
+          title: this.cityLabel(e.title),
+          titleI18n: e.title,
+          description: this.cityLabel(e.description),
+          descriptionI18n: e.description,
+          bannerUrl: e.bannerUrl,
+          imageUrl: e.bannerUrl,
+          linkedCategory: e.linkedCategory,
+          startDate: e.startDate,
+          endDate: e.endDate,
+          discountPct: e.discountPct,
+          featured: e.featured,
+        })),
+        cityLaunches: cityLaunches.map((l) => ({
+          id: l.id,
+          cityId: l.cityId,
+          cityCode: l.city?.cityCode,
+          cityName: this.cityLabel(l.city?.name),
+          region: l.city?.state,
+          status: l.status,
+          targetLaunchDate: l.targetLaunchDate,
+          managerName: l.managerName,
+        })),
+        publishedPolicies: publishedPolicies.map((p) => ({
+          id: p.id,
+          docKey: p.docKey,
+          type: p.docKey,
+          version: p.version,
+          title: this.cityLabel(p.titleI18n ?? p.title),
+          titleI18n: p.titleI18n ?? { en: p.title },
+          content: this.cityLabel(p.contentI18n ?? p.content),
+          contentI18n: p.contentI18n ?? { en: p.content },
+          effectiveOn: p.effectiveOn,
+          updatedAt: p.updatedAt,
+        })),
+        trainingModules: trainingModules.map((t) => ({
+          id: t.id,
+          moduleId: t.id,
+          title: this.cityLabel(t.titleI18n ?? t.title),
+          titleI18n: t.titleI18n ?? { en: t.title },
+          content: t.contentI18n ?? {},
+          category: t.category,
+          audience: t.audience,
+          contentUrl: t.contentUrl,
+          passPctReq: t.passPctReq,
+          quizJson: t.quizJson,
+          updatedAt: t.updatedAt,
+        })),
+        announcements: announcements.map((a) => ({
+          id: a.id,
+          title: this.cityLabel(a.title),
+          message: this.cityLabel(a.body),
+          category: a.category,
+          targetAudience: a.targetAudience,
+          targetCityIds: a.targetCityIds,
+          publishedAt: a.publishedAt,
+          expiresAt: a.expiresAt,
+        })),
       },
       message: 'Master data bundle fetched successfully',
     };

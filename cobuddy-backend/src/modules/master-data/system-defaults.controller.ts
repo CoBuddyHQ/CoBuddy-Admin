@@ -40,6 +40,29 @@ export class SystemDefaultsController {
       update: dto,
       create: { id: 'singleton', ...dto },
     });
+    const appCfg = await this.prisma.appConfig.findUnique({
+      where: { configKey: 'admin-system-config' },
+    });
+    if (appCfg?.value && typeof appCfg.value === 'object' && !Array.isArray(appCfg.value)) {
+      const current = appCfg.value as Record<string, any>;
+      await this.prisma.appConfig.update({
+        where: { configKey: 'admin-system-config' },
+        data: {
+          value: {
+            ...current,
+            commission: {
+              ...(current.commission || {}),
+              platformFeePercentage: record.platformFeePercent,
+            },
+            serviceHours: {
+              ...(current.serviceHours || {}),
+              openTime: record.serviceHoursOpen,
+              closeTime: record.serviceHoursClose,
+            },
+          },
+        },
+      });
+    }
     return { data: record, message: 'System defaults updated' };
   }
 }

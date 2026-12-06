@@ -8,8 +8,12 @@ import {
   Pin,
   useMap,
 } from '@vis.gl/react-google-maps';
-import { ExternalLink, LocateFixed, MapPin, Navigation, RefreshCw } from 'lucide-react';
+import { ExternalLink, LocateFixed, Navigation, RefreshCw } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  InteractiveOsmFallbackMap,
+  useGoogleMapAvailability,
+} from '@/components/maps/InteractiveOsmFallbackMap';
 import { getSosMapLinks, getSosPosition, SOS_STATUS_LABELS } from '../location';
 import type { SosAlert } from '../types';
 
@@ -57,19 +61,20 @@ function MapCamera({
 }
 
 function MapCanvas({
+  apiKey,
   alerts,
   selected,
   onSelect,
   fitRequest,
 }: {
+  apiKey: string;
   alerts: SosAlert[];
   selected: SosAlert | undefined;
   onSelect: (id: string) => void;
   fitRequest: number;
 }) {
-  const [error, setError] = useState(false);
-  const [ready, setReady] = useState(false);
-  const handleLoadError = useCallback(() => setError(true), []);
+  const { ready, setReady, failed, setFailed } = useGoogleMapAvailability(true);
+  const handleLoadError = useCallback(() => setFailed(true), [setFailed]);
   const locations = useMemo(
     () =>
       alerts.flatMap((alert, index) => {
@@ -79,83 +84,72 @@ function MapCanvas({
     [alerts],
   );
 
-  useEffect(() => {
-    const host = window as Window & { gm_authFailure?: () => void };
-    const previous = host.gm_authFailure;
-    const failed = () => {
-      setError(true);
-      previous?.();
-    };
-    host.gm_authFailure = failed;
-    return () => {
-      if (host.gm_authFailure === failed) host.gm_authFailure = previous;
-    };
-  }, []);
+  const fallbackPins = useMemo(
+    () =>
+      locations.map(({ alert, position, number }) => ({
+        id: alert.id,
+        label: `${number}. ${alert.userName}`,
+        lat: position.lat,
+        lng: position.lng,
+        tone: (alert.status === 'ACTIVE' || alert.status === 'ESCALATED' ? 'danger' : 'warning') as
+          'danger' | 'warning',
+      })),
+    [locations],
+  );
 
-  useEffect(() => {
-    if (ready || error) return;
-    const timer = window.setTimeout(() => setError(true), 20000);
-    return () => window.clearTimeout(timer);
-  }, [ready, error]);
+  if (failed) {
+    return (
+      <InteractiveOsmFallbackMap
+        title="SOS alert locations on OpenStreetMap"
+        pins={fallbackPins}
+        selectedId={selected?.id ?? null}
+        onSelect={onSelect}
+        emptyMessage="No active SOS alerts with GPS coordinates."
+      />
+    );
+  }
 
   return (
-    <APIProvider
-      apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY!.trim()}
-      version="quarterly"
-      onError={handleLoadError}
-    >
-      {!error && (
-        <GoogleMap
-          aria-label="SOS alert locations on Google Maps"
-          mapId={process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID?.trim() || 'DEMO_MAP_ID'}
-          defaultCenter={{ lat: 22.5, lng: 79 }}
-          defaultZoom={5}
-          minZoom={3}
-          maxZoom={19}
-          gestureHandling="cooperative"
-          mapTypeControl={false}
-          streetViewControl={false}
-          fullscreenControl
-          zoomControl
-          clickableIcons={false}
-          onTilesLoaded={() => setReady(true)}
-        >
-          <MapCamera locations={locations} selected={selected} fitRequest={fitRequest} />
-          {locations.map(({ alert, position, number }) => (
-            <AdvancedMarker
-              key={alert.id}
-              position={position}
-              title={`${number}. ${alert.userName}: ${SOS_STATUS_LABELS[alert.status]}`}
-              onClick={() => onSelect(alert.id)}
-              zIndex={selected?.id === alert.id ? 1000 : alert.status === 'ACTIVE' ? 100 : 1}
-            >
-              <Pin
-                background={
-                  alert.status === 'ACTIVE' || alert.status === 'ESCALATED' ? '#dc2626' : '#d97706'
-                }
-                borderColor={selected?.id === alert.id ? '#111827' : '#ffffff'}
-                glyphColor="#ffffff"
-                glyphText={String(number)}
-                scale={selected?.id === alert.id ? 1.25 : 1}
-              />
-            </AdvancedMarker>
-          ))}
-        </GoogleMap>
-      )}
-      {!ready && !error && (
+    <APIProvider apiKey={apiKey} version="quarterly" onError={handleLoadError}>
+      <GoogleMap
+        aria-label="SOS alert locations on Google Maps"
+        mapId={process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID?.trim() || 'DEMO_MAP_ID'}
+        defaultCenter={{ lat: 22.5, lng: 79 }}
+        defaultZoom={5}
+        minZoom={3}
+        maxZoom={19}
+        gestureHandling="cooperative"
+        mapTypeControl={false}
+        streetViewControl={false}
+        fullscreenControl
+        zoomControl
+        clickableIcons={false}
+        onTilesLoaded={() => setReady(true)}
+      >
+        <MapCamera locations={locations} selected={selected} fitRequest={fitRequest} />
+        {locations.map(({ alert, position, number }) => (
+          <AdvancedMarker
+            key={alert.id}
+            position={position}
+            title={`${number}. ${alert.userName}: ${SOS_STATUS_LABELS[alert.status]}`}
+            onClick={() => onSelect(alert.id)}
+            zIndex={selected?.id === alert.id ? 1000 : alert.status === 'ACTIVE' ? 100 : 1}
+          >
+            <Pin
+              background={
+                alert.status === 'ACTIVE' || alert.status === 'ESCALATED' ? '#dc2626' : '#d97706'
+              }
+              borderColor={selected?.id === alert.id ? '#111827' : '#ffffff'}
+              glyphColor="#ffffff"
+              glyphText={String(number)}
+              scale={selected?.id === alert.id ? 1.25 : 1}
+            />
+          </AdvancedMarker>
+        ))}
+      </GoogleMap>
+      {!ready && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted" role="status">
           <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Loading Google Maps...
-        </div>
-      )}
-      {error && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-muted p-6 text-center">
-          <MapPin className="h-8 w-8 text-muted-foreground" />
-          <p role="alert" className="text-sm">
-            Google Maps is unavailable.
-          </p>
-          <Button variant="outline" onClick={() => window.location.reload()}>
-            <RefreshCw /> Reload map
-          </Button>
         </div>
       )}
     </APIProvider>
@@ -174,8 +168,29 @@ export function SosGoogleMap({
   onClearSelection: () => void;
 }) {
   const [fitRequest, setFitRequest] = useState(0);
-  const hasKey = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim());
-  const locatedCount = alerts.filter((alert) => getSosPosition(alert)).length;
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || '';
+  const hasKey = Boolean(apiKey);
+  const locations = useMemo(
+    () =>
+      alerts.flatMap((alert, index) => {
+        const position = getSosPosition(alert);
+        return position ? [{ alert, position, number: index + 1 }] : [];
+      }),
+    [alerts],
+  );
+  const locatedCount = locations.length;
+  const fallbackPins = useMemo(
+    () =>
+      locations.map(({ alert, position, number }) => ({
+        id: alert.id,
+        label: `${number}. ${alert.userName}`,
+        lat: position.lat,
+        lng: position.lng,
+        tone: (alert.status === 'ACTIVE' || alert.status === 'ESCALATED' ? 'danger' : 'warning') as
+          'danger' | 'warning',
+      })),
+    [locations],
+  );
   const position = selected ? getSosPosition(selected) : null;
   const links = selected ? getSosMapLinks(selected) : null;
 
@@ -191,7 +206,7 @@ export function SosGoogleMap({
           size="icon"
           title="Fit all alert locations"
           aria-label="Fit all alert locations"
-          disabled={!hasKey || !locatedCount}
+          disabled={!locatedCount}
           onClick={() => {
             onClearSelection();
             setFitRequest((value) => value + 1);
@@ -203,18 +218,20 @@ export function SosGoogleMap({
       <div className="relative h-[360px] overflow-hidden rounded-lg border bg-muted sm:h-[480px] lg:h-[560px]">
         {hasKey ? (
           <MapCanvas
+            apiKey={apiKey}
             alerts={alerts}
             selected={selected}
             onSelect={onSelect}
             fitRequest={fitRequest}
           />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground">
-            <MapPin className="h-8 w-8" />
-            <p className="text-sm" role="status">
-              Google Maps is not configured.
-            </p>
-          </div>
+          <InteractiveOsmFallbackMap
+            title="SOS alert locations on OpenStreetMap"
+            pins={fallbackPins}
+            selectedId={selected?.id ?? null}
+            onSelect={onSelect}
+            emptyMessage="No active SOS alerts with GPS coordinates."
+          />
         )}
       </div>
       {locatedCount < alerts.length && (

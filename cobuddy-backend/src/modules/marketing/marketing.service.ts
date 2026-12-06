@@ -4,12 +4,14 @@ import {
   Injectable,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.module';
+import { MasterDataService } from '@/modules/master-data/master-data.service';
 import { AuthStaffPayload } from '@/common/decorators/current-user.decorator';
 import { cityWhere, requireCity, requireGlobal, scopedCities } from '@/common/auth/city-scope';
 import { label } from '@/common/utils/localized-label';
@@ -22,6 +24,7 @@ export class MarketingService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly db: PrismaService,
     private readonly config: ConfigService,
+    @Optional() private readonly masterData?: MasterDataService,
   ) {}
   private get endpoint() {
     return this.config.get<string>('NOTIFICATION_DELIVERY_URL');
@@ -152,7 +155,7 @@ export class MarketingService implements OnModuleInit, OnModuleDestroy {
       throw new ServiceUnavailableException(
         'Configure the server notification delivery gateway before scheduling',
       );
-    return this.db.announcement.create({
+    const created = await this.db.announcement.create({
       data: {
         title: { en: input.title },
         body: { en: input.message },
@@ -167,6 +170,8 @@ export class MarketingService implements OnModuleInit, OnModuleDestroy {
         expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
       },
     });
+    this.masterData?.invalidateBundleCache();
+    return created;
   }
 
   async updateAnnouncement(id: string, input: AnnouncementUpdateInput, user: AuthStaffPayload) {
@@ -205,7 +210,9 @@ export class MarketingService implements OnModuleInit, OnModuleDestroy {
     });
     if (!result.count)
       throw new ConflictException('Announcement is unavailable or currently sending');
-    return this.db.announcement.findUniqueOrThrow({ where: { id } });
+    const updated = await this.db.announcement.findUniqueOrThrow({ where: { id } });
+    this.masterData?.invalidateBundleCache();
+    return updated;
   }
 
   async publishAnnouncement(id: string, user: AuthStaffPayload) {
@@ -233,6 +240,7 @@ export class MarketingService implements OnModuleInit, OnModuleDestroy {
       data: { isPublished: true, publishedAt: now },
     });
     if (!result.count) throw new ConflictException('Announcement is unavailable');
+    this.masterData?.invalidateBundleCache();
     return { id, isPublished: true, publishedAt: now };
   }
 
@@ -242,6 +250,7 @@ export class MarketingService implements OnModuleInit, OnModuleDestroy {
       data: { isPublished: false },
     });
     if (!result.count) throw new ConflictException('Published announcement is unavailable');
+    this.masterData?.invalidateBundleCache();
     return { id, isPublished: false };
   }
   async queue(id: string, user: AuthStaffPayload) {

@@ -1,13 +1,17 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.module';
+import { MasterDataService } from '@/modules/master-data/master-data.service';
 import { AuthStaffPayload } from '@/common/decorators/current-user.decorator';
 import { LessonInput, PolicyInput } from '@/common/validation/workflow-inputs';
 import { requireGlobal } from '@/common/auth/city-scope';
 
 @Injectable()
 export class ContentService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    @Optional() private readonly masterData?: MasterDataService,
+  ) {}
   async policies() {
     return (
       await this.db.policyDocument.findMany({
@@ -48,6 +52,9 @@ export class ContentService {
           effectiveOn: new Date(),
         },
       });
+    }).then((res) => {
+      this.masterData?.invalidateBundleCache();
+      return res;
     });
   }
   async policyStatus(id: string, status: string, user: AuthStaffPayload) {
@@ -75,7 +82,10 @@ export class ContentService {
         });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    ).then((res) => {
+      this.masterData?.invalidateBundleCache();
+      return res;
+    });
   }
   async updatePolicy(id: string, input: PolicyInput, user: AuthStaffPayload) {
     requireGlobal(user);
@@ -92,6 +102,7 @@ export class ContentService {
       throw new ConflictException(
         'Only a draft of the same document type can be edited. Create a new version for published content.',
       );
+    this.masterData?.invalidateBundleCache();
     return { id };
   }
   async deletePolicy(id: string, user: AuthStaffPayload) {
@@ -100,6 +111,7 @@ export class ContentService {
       where: { id, publishStatus: 'DRAFT', consents: { none: {} } },
     });
     if (!result.count) throw new ConflictException('Only drafts without consents can be deleted');
+    this.masterData?.invalidateBundleCache();
     return { id };
   }
   async consents() {
@@ -135,7 +147,7 @@ export class ContentService {
   }
   async createLesson(input: LessonInput, user: AuthStaffPayload) {
     requireGlobal(user);
-    return this.db.trainingModule.create({
+    const created = await this.db.trainingModule.create({
       data: {
         title: input.title.en,
         titleI18n: input.title,
@@ -146,13 +158,17 @@ export class ContentService {
         active: false,
       },
     });
+    this.masterData?.invalidateBundleCache();
+    return created;
   }
   async lessonStatus(id: string, status: string, user: AuthStaffPayload) {
     requireGlobal(user);
-    return this.db.trainingModule.update({
+    const updated = await this.db.trainingModule.update({
       where: { id },
       data: { publishStatus: status, active: status === 'PUBLISHED' },
     });
+    this.masterData?.invalidateBundleCache();
+    return updated;
   }
   async updateLesson(id: string, input: LessonInput, user: AuthStaffPayload) {
     requireGlobal(user);
@@ -169,6 +185,7 @@ export class ContentService {
       throw new ConflictException(
         'Only drafts without completion history can be edited. Create a new lesson to replace published material.',
       );
+    this.masterData?.invalidateBundleCache();
     return { id };
   }
   async deleteLesson(id: string, user: AuthStaffPayload) {
@@ -180,6 +197,7 @@ export class ContentService {
     if (module.publishStatus === 'PUBLISHED' || module._count.completions)
       throw new ConflictException('Only drafts without completion history can be deleted');
     await this.db.trainingModule.delete({ where: { id } });
+    this.masterData?.invalidateBundleCache();
     return { id };
   }
   async quiz() {

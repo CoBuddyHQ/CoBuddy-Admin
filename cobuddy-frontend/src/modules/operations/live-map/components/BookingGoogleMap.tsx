@@ -2,8 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { APIProvider, Map, AdvancedMarker, Pin, useMap } from '@vis.gl/react-google-maps';
-import { LocateFixed, MapPin, RefreshCw } from 'lucide-react';
+import { LocateFixed, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  InteractiveOsmFallbackMap,
+  useGoogleMapAvailability,
+} from '@/components/maps/InteractiveOsmFallbackMap';
 import { LiveBookingMarker } from '../types';
 
 type LocatedBooking = LiveBookingMarker & { latitude: number; longitude: number };
@@ -49,10 +53,11 @@ export function BookingGoogleMap({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }) {
-  const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [fit, setFit] = useState(0);
-  const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
+  const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || '';
+  const hasKey = Boolean(key);
+  const { ready, setReady, failed, setFailed } = useGoogleMapAvailability(hasKey);
+
   const located = useMemo(
     () =>
       markers.filter(
@@ -60,23 +65,20 @@ export function BookingGoogleMap({
       ),
     [markers],
   );
-  useEffect(() => {
-    if (!key || ready || failed) return;
-    const timer = window.setTimeout(() => setFailed(true), 20000);
-    return () => window.clearTimeout(timer);
-  }, [key, ready, failed]);
-  useEffect(() => {
-    const host = window as Window & { gm_authFailure?: () => void };
-    const previous = host.gm_authFailure;
-    const handler = () => {
-      setFailed(true);
-      previous?.();
-    };
-    host.gm_authFailure = handler;
-    return () => {
-      if (host.gm_authFailure === handler) host.gm_authFailure = previous;
-    };
-  }, []);
+
+  const fallbackPins = useMemo(
+    () =>
+      located.map((item) => ({
+        id: item.id,
+        label: item.sessionId,
+        sublabel: `${item.companionName} / ${item.userName}`,
+        lat: item.latitude,
+        lng: item.longitude,
+        tone: (item.status === 'ARRIVING' ? 'warning' : 'success') as 'warning' | 'success',
+      })),
+    [located],
+  );
+
   return (
     <section aria-label="Booking venue map" className="min-w-0">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -86,7 +88,7 @@ export function BookingGoogleMap({
           variant="outline"
           title="Fit all booking venues"
           aria-label="Fit all booking venues"
-          disabled={!key || !located.length}
+          disabled={!located.length}
           onClick={() => {
             onSelect(null);
             setFit((value) => value + 1);
@@ -96,7 +98,7 @@ export function BookingGoogleMap({
         </Button>
       </div>
       <div className="relative h-[360px] overflow-hidden rounded-md border bg-muted sm:h-[480px] lg:h-[560px]">
-        {key && !failed && (
+        {hasKey && !failed && (
           <APIProvider apiKey={key} version="quarterly" onError={() => setFailed(true)}>
             <Map
               aria-label="Active booking venues on Google Maps"
@@ -131,29 +133,23 @@ export function BookingGoogleMap({
             </Map>
           </APIProvider>
         )}
-        {(!key || failed || !ready) && (
+        {hasKey && !failed && !ready && (
           <div
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center bg-muted"
-            role={failed ? 'alert' : 'status'}
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-muted p-6 text-center"
+            role="status"
           >
-            {!key || failed ? (
-              <MapPin className="h-8 w-8" />
-            ) : (
-              <RefreshCw className="h-5 w-5 animate-spin" />
-            )}
-            <p>
-              {!key
-                ? 'Google Maps is not configured.'
-                : failed
-                  ? 'Google Maps is unavailable.'
-                  : 'Loading Google Maps...'}
-            </p>
-            {failed && (
-              <Button variant="outline" onClick={() => window.location.reload()}>
-                <RefreshCw /> Reload map
-              </Button>
-            )}
+            <RefreshCw className="h-5 w-5 animate-spin" />
+            <p>Loading Google Maps...</p>
           </div>
+        )}
+        {(!hasKey || failed) && (
+          <InteractiveOsmFallbackMap
+            title="Active booking venues on OpenStreetMap"
+            pins={fallbackPins}
+            selectedId={selectedId}
+            onSelect={(id) => onSelect(id)}
+            emptyMessage="No active bookings with venue coordinates yet."
+          />
         )}
       </div>
       {located.length < markers.length && (

@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: __dirname,
   turbopack: { root: __dirname },
+  experimental: {
+    agentUpgrade: 'security',
+  },
   async headers() {
     return [
       {

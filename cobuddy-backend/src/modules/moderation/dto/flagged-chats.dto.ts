@@ -9,7 +9,22 @@ export class ListFlaggedChatsDto extends PaginationQueryDto {
 }
 
 export class DecideFlaggedChatDto {
-  @IsEnum(['TAKE_NO_ACTION', 'WARN_BOTH', 'WARN_SENDER', 'BAN_SENDER'])
-  action: 'TAKE_NO_ACTION' | 'WARN_BOTH' | 'WARN_SENDER' | 'BAN_SENDER';
+  @IsEnum([
+    'TAKE_NO_ACTION',
+    'WARN_BOTH',
+    'WARN_SENDER',
+    'BAN_SENDER',
+    'DISMISS',
+    'WARN',
+    'ESCALATE',
+  ])
+  action:
+    | 'TAKE_NO_ACTION'
+    | 'WARN_BOTH'
+    | 'WARN_SENDER'
+    | 'BAN_SENDER'
+    | 'DISMISS'
+    | 'WARN'
+    | 'ESCALATE';
   @IsOptional() @IsString() note?: string;
 }

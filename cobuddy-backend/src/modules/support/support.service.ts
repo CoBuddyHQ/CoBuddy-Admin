@@ -135,13 +135,13 @@ export class SupportService {
         'Only the assigned agent or a support lead can change this ticket',
       );
   }
-  status(
+  async status(
     id: string,
     status: SupportTicketStatus,
     note: string | undefined,
     user: AuthStaffPayload,
   ) {
-    return this.mutate(id, user, async (tx, ticket) => {
+    const updated: any = await this.mutate(id, user, async (tx, ticket) => {
       this.canWork(ticket.assignedToId, user);
       const transitions: Record<string, string[]> = {
         OPEN: ['IN_PROGRESS', 'RESOLVED'],
@@ -171,6 +171,31 @@ export class SupportService {
         },
       });
     });
+
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
+    if (internalSecret && updated?.userType) {
+      const targetUrl =
+        updated.userType === 'CUSTOMER'
+          ? `${(process.env.CUSTOMER_API_URL || 'http://localhost:4002').replace(/\/+$/, '')}/api/v1/internal/tickets/${encodeURIComponent(updated.id)}/status`
+          : `${(process.env.COMPANION_API_URL || 'http://localhost:4001').replace(/\/+$/, '')}/api/v1/internal/tickets/${encodeURIComponent(updated.id)}/status`;
+
+      fetch(targetUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Internal-Service-Key': internalSecret,
+        },
+        body: JSON.stringify({
+          status,
+          resolutionNote: note ?? null,
+        }),
+        signal: AbortSignal.timeout(4000),
+      }).catch((err) => {
+        console.warn(`[Admin Support] Outbound status forward failed: ${err.message}`);
+      });
+    }
+
+    return updated;
   }
   reply(id: string, message: string, user: AuthStaffPayload) {
     return this.mutate(id, user, async (tx, ticket) => {

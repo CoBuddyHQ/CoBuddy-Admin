@@ -9,6 +9,7 @@ import { SyncCompanionApplicationDto } from './dto/sync-companion-application.dt
 import { SyncUserReportDto } from './dto/sync-user-report.dto';
 import { SyncTicketDto, SyncTicketMessageDto } from './dto/sync-ticket.dto';
 import { SyncSosAlertDto } from './dto/sync-sos.dto';
+import { SyncDisputeDto } from './dto/sync-dispute.dto';
 
 @Controller('internal')
 export class InternalSyncController {
@@ -86,5 +87,13 @@ export class InternalSyncController {
   @HttpCode(HttpStatus.OK)
   async syncSosAlert(@Body() dto: SyncSosAlertDto) {
     return this.service.syncSosAlert(dto);
+  }
+
+  @Post('disputes/sync')
+  @Public()
+  @UseGuards(InternalServiceGuard)
+  @HttpCode(HttpStatus.OK)
+  async syncDispute(@Body() dto: SyncDisputeDto) {
+    return this.service.syncDispute(dto);
   }
 }

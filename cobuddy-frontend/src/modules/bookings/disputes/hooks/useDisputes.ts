@@ -14,6 +14,7 @@ export const useDisputes = () => {
   } = useQuery({
     queryKey: ['disputes'],
     queryFn: disputesApi.getDisputes,
+    refetchInterval: 15_000,
   });
 
   const { mutateAsync: updateStatus, isPending: updating } = useMutation({

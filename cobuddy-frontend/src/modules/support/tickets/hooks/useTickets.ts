@@ -12,6 +12,7 @@ export const useTickets = (enabled = true) => {
     queryKey: ['support-tickets'],
     queryFn: ticketsApi.getTickets,
     enabled,
+    refetchInterval: enabled ? 10_000 : false,
   });
 
   const updateStatusMutation = useMutation({

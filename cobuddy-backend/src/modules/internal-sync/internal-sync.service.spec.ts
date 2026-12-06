@@ -192,3 +192,42 @@ describe('authoritative report synchronization', () => {
     } as any)).rejects.toThrow('real user IDs and explicit reporter and reported-user types');
   });
 });
+
+describe('dispute and SOS resolution synchronization', () => {
+  it('syncs dispute for existing booking and clears booking sosTriggered when SOS resolves', async () => {
+    const prisma: any = {
+      booking: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'booking-1', status: 'IN_PROGRESS' }),
+        update: jest.fn().mockResolvedValue({}),
+        findUnique: jest.fn().mockResolvedValue({ id: 'booking-1' }),
+      },
+      disputeReason: { findFirst: jest.fn().mockResolvedValue({ id: 'reason-1', code: 'other' }) },
+      bookingDispute: { upsert: jest.fn().mockResolvedValue({ id: 'dispute-1' }) },
+      sOSAlert: {
+        upsert: jest.fn().mockResolvedValue({ id: 'sos-1', alertRef: 'SOS-CUST-1', bookingId: 'booking-1' }),
+        count: jest.fn().mockResolvedValue(0),
+      },
+    };
+    const service = new InternalSyncService(prisma);
+
+    await expect(service.syncDispute({
+      bookingId: 'booking-1',
+      raisedBy: 'CUSTOMER',
+      reason: 'other',
+      description: 'Customer dispute details',
+    })).resolves.toMatchObject({ success: true, disputeId: 'dispute-1', bookingId: 'booking-1' });
+    expect(prisma.bookingDispute.upsert).toHaveBeenCalledTimes(1);
+
+    await service.syncSosAlert({
+      alertRef: 'SOS-CUST-1',
+      userId: 'customer-1',
+      userType: 'CUSTOMER',
+      bookingId: 'booking-1',
+      status: 'RESOLVED_FALSE_ALARM',
+    });
+    expect(prisma.booking.update).toHaveBeenCalledWith({
+      where: { id: 'booking-1' },
+      data: { sosTriggered: false },
+    });
+  });
+});

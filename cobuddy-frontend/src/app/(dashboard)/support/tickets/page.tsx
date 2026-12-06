@@ -51,7 +51,8 @@ export default function TicketsPage() {
   });
   const { ticketCategories } = useWorkflowOptions();
 
-  const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const selectedTicket = tickets.find((t) => t.id === selectedTicketId) ?? null;
   const [replyText, setReplyText] = useState('');
   const [teamView, setTeamView] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -83,7 +84,7 @@ export default function TicketsPage() {
         return;
       }
       setReplyText('');
-      setSelectedTicket(null);
+      setSelectedTicketId(null);
     }
   };
 
@@ -251,7 +252,7 @@ export default function TicketsPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setSelectedTicket(ticket)}
+                        onClick={() => setSelectedTicketId(ticket.id)}
                         title="View & Reply"
                       >
                         <MessageSquare className="h-4 w-4 mr-1" /> View
@@ -312,7 +313,7 @@ export default function TicketsPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={!!selectedTicket} onOpenChange={(open) => !open && setSelectedTicket(null)}>
+      <Dialog open={!!selectedTicket} onOpenChange={(open) => !open && setSelectedTicketId(null)}>
         <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>Ticket {selectedTicket?.id}</DialogTitle>
@@ -354,7 +355,7 @@ export default function TicketsPage() {
               onChange={(e) => setReplyText(e.target.value)}
             />
             <DialogFooter>
-              <Button variant="outline" onClick={() => setSelectedTicket(null)}>
+              <Button variant="outline" onClick={() => setSelectedTicketId(null)}>
                 Close
               </Button>
               <Button onClick={handleReply} disabled={!replyText.trim()}>

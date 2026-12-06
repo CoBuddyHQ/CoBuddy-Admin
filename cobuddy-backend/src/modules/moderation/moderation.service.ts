@@ -492,7 +492,21 @@ export class ModerationService {
         throw new ServiceUnavailableException(`Customer backend returned error ${res.status}`);
       }
 
-      return await res.json();
+      const raw = await res.json();
+      const rows = Array.isArray(raw?.data) ? raw.data : [];
+      return {
+        ...raw,
+        data: rows.map((m: any) => ({
+          id: m.id,
+          conversationId: m.conversationId,
+          senderId: m.conversation?.customerName || m.senderName || m.senderId || 'Customer',
+          receiverId: m.conversation?.companionName || m.conversation?.companionId || 'Companion',
+          reason: m.flagReason || m.text || 'Flagged for moderation',
+          flaggedAt: m.flaggedAt || m.createdAt,
+          createdAt: m.createdAt,
+          status: m.isFlagged === false ? 'REVIEWED' : 'PENDING',
+        })),
+      };
     } catch (err: any) {
       this.logger.error(`Failed to list flagged chats: ${err.message}`);
       return {
@@ -524,7 +538,27 @@ export class ModerationService {
         throw new NotFoundException(`Flagged chat transcript for ${chatId} not found`);
       }
 
-      return await res.json();
+      const body = await res.json();
+      const payload = body?.data ?? body;
+      const conv = payload?.conversation ?? {};
+      const messages = Array.isArray(payload?.messages) ? payload.messages : [];
+      const flaggedMsg = messages.find((m: any) => m.id === chatId || m.isFlagged);
+
+      return {
+        id: chatId,
+        senderId: conv.customerName || conv.customerId || flaggedMsg?.senderId || 'Customer',
+        receiverId: conv.companionName || conv.companionId || 'Companion',
+        reason: flaggedMsg?.flagReason || 'Flagged conversation review',
+        flaggedAt: flaggedMsg?.flaggedAt || flaggedMsg?.createdAt || conv.updatedAt,
+        status: flaggedMsg?.isFlagged === false ? 'REVIEWED' : 'PENDING',
+        transcript: messages.map((m: any) => ({
+          id: m.id,
+          senderId: m.senderName || (m.senderType === 'customer' ? (conv.customerName || 'Customer') : (conv.companionName || 'Companion')),
+          text: m.text,
+          at: m.createdAt,
+          flagged: Boolean(m.isFlagged),
+        })),
+      };
     } catch (err: any) {
       this.logger.error(`Failed to fetch flagged chat transcript: ${err.message}`);
       throw new NotFoundException(`Flagged chat ${chatId} could not be retrieved`);

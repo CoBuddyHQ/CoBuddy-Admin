@@ -862,6 +862,9 @@ export class InternalSyncService {
       }
     }
 
+    const isResolved =
+      sosStatus === 'RESOLVED_FALSE_ALARM' || sosStatus === 'RESOLVED_REAL_INCIDENT';
+
     const sos = await this.prisma.sOSAlert.upsert({
       where: { alertRef },
       update: {
@@ -869,6 +872,9 @@ export class InternalSyncService {
         lng,
         status: sosStatus,
         authoritiesContacted: Boolean(dto.authoritiesContacted),
+        ...(isResolved
+          ? { resolvedAt: new Date(), resolvedNote: dto.note || 'Resolved by user' }
+          : {}),
       },
       create: {
         alertRef,
@@ -880,10 +886,81 @@ export class InternalSyncService {
         status: sosStatus,
         authoritiesContacted: Boolean(dto.authoritiesContacted),
         audioClipUrl: dto.audioClipUrl || null,
+        ...(isResolved
+          ? { resolvedAt: new Date(), resolvedNote: dto.note || 'Resolved by user' }
+          : {}),
       },
     });
 
+    if (sos.bookingId) {
+      const activeCount = await this.prisma.sOSAlert.count({
+        where: {
+          bookingId: sos.bookingId,
+          status: { in: ['TRIGGERED', 'ACKNOWLEDGED', 'INVESTIGATING', 'ESCALATED_AUTHORITIES'] },
+        },
+      });
+      await this.prisma.booking.update({
+        where: { id: sos.bookingId },
+        data: { sosTriggered: activeCount > 0 },
+      }).catch(() => {});
+    }
+
     this.logger.warn(`🚨 [S2S SOS Sync] Recorded SOS Alert ${sos.alertRef} from ${dto.userType} ${dto.userId}`);
     return { data: sos, message: 'SOS Alert synchronized to Admin' };
+  }
+
+  async syncDispute(dto: {
+    bookingId: string;
+    raisedBy: string;
+    reason?: string;
+    description: string;
+    evidenceUrls?: string[];
+  }) {
+    const booking = await this.prisma.booking.findFirst({
+      where: { OR: [{ id: dto.bookingId }, { bookingRef: dto.bookingId }] },
+    });
+    if (!booking) {
+      this.logger.warn(`[Admin S2S Sync] Dispute skipped: booking ${dto.bookingId} not found`);
+      return { success: false, message: 'Booking not found in Admin DB' };
+    }
+
+    const reasonInput = (dto.reason || 'other').trim();
+    let reasonRow = await this.prisma.disputeReason.findFirst({
+      where: { OR: [{ id: reasonInput }, { code: reasonInput }, { code: reasonInput.toLowerCase() }] },
+    });
+    if (!reasonRow) {
+      reasonRow = await this.prisma.disputeReason.findFirst();
+    }
+    if (!reasonRow) {
+      reasonRow = await this.prisma.disputeReason.create({
+        data: {
+          code: reasonInput.toLowerCase().replace(/[^a-z0-9_]/g, '_') || 'other',
+          label: { en: reasonInput || 'Other' },
+          active: true,
+        },
+      });
+    }
+
+    const dispute = await this.prisma.bookingDispute.upsert({
+      where: { bookingId: booking.id },
+      update: {
+        description: dto.description,
+        evidenceUrls: dto.evidenceUrls ?? [],
+        workflowStatus: 'OPEN',
+        status: 'REQUESTED',
+      },
+      create: {
+        bookingId: booking.id,
+        disputeReasonId: reasonRow.id,
+        raisedBy: dto.raisedBy.toUpperCase() === 'COMPANION' ? 'COMPANION' : 'CUSTOMER',
+        description: dto.description,
+        evidenceUrls: dto.evidenceUrls ?? [],
+        status: 'REQUESTED',
+        workflowStatus: 'OPEN',
+      },
+    });
+
+    this.logger.log(`[Admin S2S Sync] Synced BookingDispute ${dispute.id} for booking ${booking.id}`);
+    return { success: true, disputeId: dispute.id, bookingId: booking.id };
   }
 }

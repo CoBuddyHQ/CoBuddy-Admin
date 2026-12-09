@@ -37,20 +37,24 @@ export class TaxInvoicesService {
       this.prisma.taxInvoice.count({ where }),
     ]);
 
-    const companionIds = Array.from(new Set(items.map((i) => i.companionId).filter(Boolean))) as string[];
-    const companions = companionIds.length > 0
-      ? await this.prisma.companion.findMany({
-          where: { id: { in: companionIds } },
-          select: { id: true, name: true, phone: true },
-        })
-      : [];
+    const companionIds = Array.from(
+      new Set(items.map((i) => i.companionId).filter(Boolean)),
+    ) as string[];
+    const companions =
+      companionIds.length > 0
+        ? await this.prisma.companion.findMany({
+            where: { id: { in: companionIds } },
+            select: { id: true, name: true, phone: true },
+          })
+        : [];
     const compMap = new Map(companions.map((c) => [c.id, c]));
 
     const enriched = items.map((inv) => {
       const comp = inv.companionId ? compMap.get(inv.companionId) : undefined;
       return {
         ...inv,
-        companionName: comp?.name || (inv.companionId === 'comp-1' ? 'Riya Sharma' : (inv.companionId ?? 'N/A')),
+        companionName:
+          comp?.name || (inv.companionId === 'comp-1' ? 'Riya Sharma' : (inv.companionId ?? 'N/A')),
         panNumber: inv.taxNumber || 'N/A',
       };
     });
@@ -80,7 +84,9 @@ export class TaxInvoicesService {
     return {
       data: {
         ...invoice,
-        companionName: comp?.name || (invoice.companionId === 'comp-1' ? 'Riya Sharma' : (invoice.companionId ?? 'N/A')),
+        companionName:
+          comp?.name ||
+          (invoice.companionId === 'comp-1' ? 'Riya Sharma' : (invoice.companionId ?? 'N/A')),
         panNumber: invoice.taxNumber || 'N/A',
       },
     };

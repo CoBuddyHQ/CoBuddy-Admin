@@ -15,7 +15,12 @@ import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { CityQueryDto } from './dto/city-query.dto';
 import { MasterDataService } from './master-data.service';
 import { PrismaService } from '@/prisma/prisma.module';
-import { CreateCityDto, UpdateCityServiceHoursDto, CreateAreaDto } from './dto/master-data.dto';
+import {
+  CreateCityDto,
+  UpdateCityDto,
+  UpdateCityServiceHoursDto,
+  CreateAreaDto,
+} from './dto/master-data.dto';
 
 @Controller('master-data/cities')
 @Roles(StaffRole.SUPER_ADMIN)
@@ -38,6 +43,19 @@ export class CitiesController {
     this.service.invalidateBundleCache();
     const city = await this.service.create('city', dto);
     return { data: city, message: 'City created' };
+  }
+
+  @Patch(':id')
+  @AuditLog({
+    action: 'UPDATE_CITY',
+    module: 'masterData',
+    resourceType: 'City',
+    resourceIdParam: 'id',
+  })
+  async update(@Param('id') id: string, @Body() dto: UpdateCityDto) {
+    this.service.invalidateBundleCache();
+    const city = await this.service.update('city', id, dto);
+    return { data: city, message: 'City updated' };
   }
 
   @Patch(':id/toggle')

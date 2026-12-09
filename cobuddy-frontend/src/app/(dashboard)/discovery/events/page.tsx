@@ -113,7 +113,22 @@ export default function EventsPage() {
         </div>
       )}
 
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          setIsOpen(open);
+          if (!open) {
+            setFormData({
+              cityId: '',
+              title: '',
+              description: '',
+              linkedCategory: '',
+              startDate: '',
+              endDate: '',
+            });
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Create Special Event</DialogTitle>

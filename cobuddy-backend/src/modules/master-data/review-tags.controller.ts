@@ -4,7 +4,7 @@ import { Roles } from '@/common/decorators/auth.decorators';
 import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { FilterQueryDto } from '@/common/dto/pagination.dto';
 import { MasterDataService } from './master-data.service';
-import { CreateReviewTagDto } from './dto/master-data.dto';
+import { CreateReviewTagDto, UpdateReviewTagDto } from './dto/master-data.dto';
 
 @Controller('master-data/review-tags')
 @Roles(StaffRole.SUPER_ADMIN)
@@ -23,6 +23,19 @@ export class ReviewTagsController {
     this.service.invalidateBundleCache();
     const record = await this.service.create('reviewTagOption', dto);
     return { data: record, message: 'Review tag created' };
+  }
+
+  @Patch(':id')
+  @AuditLog({
+    action: 'UPDATE_REVIEW_TAG',
+    module: 'masterData',
+    resourceType: 'ReviewTagOption',
+    resourceIdParam: 'id',
+  })
+  async update(@Param('id') id: string, @Body() dto: UpdateReviewTagDto) {
+    this.service.invalidateBundleCache();
+    const record = await this.service.update('reviewTagOption', id, dto);
+    return { data: record, message: 'Review tag updated' };
   }
 
   @Patch(':id/toggle')

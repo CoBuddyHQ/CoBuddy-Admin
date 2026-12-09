@@ -15,7 +15,12 @@ export class AppConfigsService {
   ) {}
 
   private async syncSystemDefaultFromConfig(configKey: string, value: unknown) {
-    if (configKey !== SYSTEM_CONFIG_KEY || !value || typeof value !== 'object' || Array.isArray(value)) {
+    if (
+      configKey !== SYSTEM_CONFIG_KEY ||
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value)
+    ) {
       return;
     }
     const cfg = value as Record<string, any>;
@@ -24,8 +29,10 @@ export class AppConfigsService {
     if (Number.isFinite(fee) && fee >= 0 && fee <= 100) {
       data.platformFeePercent = fee;
     }
-    const openTime = typeof cfg?.serviceHours?.openTime === 'string' ? cfg.serviceHours.openTime.trim() : '';
-    const closeTime = typeof cfg?.serviceHours?.closeTime === 'string' ? cfg.serviceHours.closeTime.trim() : '';
+    const openTime =
+      typeof cfg?.serviceHours?.openTime === 'string' ? cfg.serviceHours.openTime.trim() : '';
+    const closeTime =
+      typeof cfg?.serviceHours?.closeTime === 'string' ? cfg.serviceHours.closeTime.trim() : '';
     if (openTime) data.serviceHoursOpen = openTime;
     if (closeTime) data.serviceHoursClose = closeTime;
 

@@ -1,5 +1,14 @@
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
-import { BookingStatus, Prisma, ReviewModerationStatus, VerificationStatus, VerificationApplicantType, UserVerificationStatus, SupportTicketPriority, SupportTicketStatus } from '@prisma/client';
+import {
+  BookingStatus,
+  Prisma,
+  ReviewModerationStatus,
+  VerificationStatus,
+  VerificationApplicantType,
+  UserVerificationStatus,
+  SupportTicketPriority,
+  SupportTicketStatus,
+} from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SyncBookingDto } from './dto/sync-booking.dto';
 import { SyncReviewDto } from './dto/sync-review.dto';
@@ -26,7 +35,11 @@ export class InternalSyncService {
     return typeof label === 'string' ? label.trim() : '';
   }
 
-  private async resolveActiveCity(cityId?: string, cityName?: string, required = false): Promise<any | null> {
+  private async resolveActiveCity(
+    cityId?: string,
+    cityName?: string,
+    required = false,
+  ): Promise<any | null> {
     if (cityId) {
       const city = await this.prisma.city.findUnique({ where: { id: cityId } });
       if (!city?.active) throw new BadRequestException('The supplied city mapping is not active.');
@@ -40,12 +53,14 @@ export class InternalSyncService {
     }
 
     const cities = await this.prisma.city.findMany({ where: { active: true } });
-    const city = cities.find((candidate) =>
-      candidate.cityCode.trim().toLowerCase() === normalizedName ||
-      this.cityLabel(candidate.name).toLowerCase() === normalizedName,
+    const city = cities.find(
+      (candidate) =>
+        candidate.cityCode.trim().toLowerCase() === normalizedName ||
+        this.cityLabel(candidate.name).toLowerCase() === normalizedName,
     );
     if (!city) {
-      if (required) throw new BadRequestException('No active Admin city matches the supplied city.');
+      if (required)
+        throw new BadRequestException('No active Admin city matches the supplied city.');
       return null;
     }
     return city;
@@ -97,12 +112,28 @@ export class InternalSyncService {
     });
 
     if (existingBooking) {
-      if ((existingBooking.status === mappedStatus &&
+      if (
+        (existingBooking.status === mappedStatus &&
           (!dto.paymentStatus || dto.paymentStatus === existingBooking.paymentStatus) &&
           (!dto.cancelReason || dto.cancelReason === existingBooking.adminCancelNote)) ||
-        (existingBooking.status !== mappedStatus && ['COMPLETED', 'CUSTOMER_CANCELLED', 'COMPANION_CANCELLED', 'REJECTED_BY_COMPANION', 'NO_SHOW_CUSTOMER', 'NO_SHOW_COMPANION'].includes(existingBooking.status)) ||
-        (['IN_PROGRESS', 'EXTENDED'].includes(existingBooking.status) && ['ARRIVING', 'PENDING_COMPANION_ACCEPT'].includes(mappedStatus))) {
-        return { success: true, ignored: true, bookingId: existingBooking.id, status: existingBooking.status };
+        (existingBooking.status !== mappedStatus &&
+          [
+            'COMPLETED',
+            'CUSTOMER_CANCELLED',
+            'COMPANION_CANCELLED',
+            'REJECTED_BY_COMPANION',
+            'NO_SHOW_CUSTOMER',
+            'NO_SHOW_COMPANION',
+          ].includes(existingBooking.status)) ||
+        (['IN_PROGRESS', 'EXTENDED'].includes(existingBooking.status) &&
+          ['ARRIVING', 'PENDING_COMPANION_ACCEPT'].includes(mappedStatus))
+      ) {
+        return {
+          success: true,
+          ignored: true,
+          bookingId: existingBooking.id,
+          status: existingBooking.status,
+        };
       }
       const updated = await this.prisma.booking.update({
         where: { id: dto.bookingId, status: existingBooking.status },
@@ -143,17 +174,32 @@ export class InternalSyncService {
     if (!dto.customerId || !dto.companionId) {
       throw new BadRequestException('Authoritative customer and companion mapping is required.');
     }
-    if (!dto.startTime || !dto.endTime || !Number.isInteger(dto.durationMins) || dto.durationMins! <= 0 ||
-      !dto.activityName?.trim() || !dto.venueName?.trim() || !dto.paymentStatus?.trim() ||
-      dto.bookingAmount === undefined || dto.platformFeeAmount === undefined || dto.companionNetAmount === undefined) {
+    if (
+      !dto.startTime ||
+      !dto.endTime ||
+      !Number.isInteger(dto.durationMins) ||
+      dto.durationMins! <= 0 ||
+      !dto.activityName?.trim() ||
+      !dto.venueName?.trim() ||
+      !dto.paymentStatus?.trim() ||
+      dto.bookingAmount === undefined ||
+      dto.platformFeeAmount === undefined ||
+      dto.companionNetAmount === undefined
+    ) {
       throw new BadRequestException('A complete authoritative booking snapshot is required.');
     }
     const startTime = new Date(dto.startTime);
     const endTime = new Date(dto.endTime);
     const amounts = [dto.bookingAmount, dto.platformFeeAmount, dto.companionNetAmount];
-    if (!Number.isFinite(startTime.getTime()) || !Number.isFinite(endTime.getTime()) || endTime <= startTime ||
-      amounts.some((amount) => !Number.isFinite(amount) || amount < 0)) {
-      throw new BadRequestException('The authoritative booking snapshot contains invalid dates or amounts.');
+    if (
+      !Number.isFinite(startTime.getTime()) ||
+      !Number.isFinite(endTime.getTime()) ||
+      endTime <= startTime ||
+      amounts.some((amount) => !Number.isFinite(amount) || amount < 0)
+    ) {
+      throw new BadRequestException(
+        'The authoritative booking snapshot contains invalid dates or amounts.',
+      );
     }
 
     // Resolve only an existing city from the upstream identity; never assign a
@@ -167,10 +213,14 @@ export class InternalSyncService {
       this.prisma.companion.findUnique({ where: { id: dto.companionId } }),
     ]);
     if (!existingCustomer && (!dto.customerName?.trim() || !dto.customerPhone?.trim())) {
-      throw new BadRequestException('Real customer name and phone are required to create an Admin mirror.');
+      throw new BadRequestException(
+        'Real customer name and phone are required to create an Admin mirror.',
+      );
     }
     if (!existingCompanion && (!dto.companionName?.trim() || !dto.companionPhone?.trim())) {
-      throw new BadRequestException('Real companion name and phone are required to create an Admin mirror.');
+      throw new BadRequestException(
+        'Real companion name and phone are required to create an Admin mirror.',
+      );
     }
 
     // Create mirrors only from actual source identity data.
@@ -359,21 +409,29 @@ export class InternalSyncService {
 
   // ── S2S: Sync Companion / Customer KYC to Verification Queue ──
   async syncVerificationCase(dto: SyncVerificationCaseDto) {
-    this.logger.log(`[Admin S2S Sync] Syncing verification case for applicant ${dto.applicantId} (${dto.applicantType})`);
+    this.logger.log(
+      `[Admin S2S Sync] Syncing verification case for applicant ${dto.applicantId} (${dto.applicantType})`,
+    );
     if (!['CUSTOMER', 'COMPANION'].includes(dto.applicantType)) {
       throw new BadRequestException('Applicant type must be CUSTOMER or COMPANION.');
     }
     if (!dto.documentType?.trim() || !dto.idDocumentUrl?.trim() || !dto.selfieUrl?.trim()) {
-      throw new BadRequestException('Real document type, document URL, and selfie URL are required.');
+      throw new BadRequestException(
+        'Real document type, document URL, and selfie URL are required.',
+      );
     }
     const city = await this.resolveActiveCity(undefined, dto.cityName, false);
 
     // Ensure applicant exists in Admin DB so scope and names resolve
     if (dto.applicantType === 'COMPANION') {
-      const existingComp = await this.prisma.companion.findUnique({ where: { id: dto.applicantId } });
+      const existingComp = await this.prisma.companion.findUnique({
+        where: { id: dto.applicantId },
+      });
       if (!existingComp) {
         if (!dto.applicantName?.trim() || !dto.applicantPhone?.trim()) {
-          throw new BadRequestException('Real companion name and phone are required for a new verification applicant.');
+          throw new BadRequestException(
+            'Real companion name and phone are required for a new verification applicant.',
+          );
         }
         await this.prisma.companion.create({
           data: {
@@ -394,10 +452,14 @@ export class InternalSyncService {
         });
       }
     } else {
-      const existingCust = await this.prisma.customer.findUnique({ where: { id: dto.applicantId } });
+      const existingCust = await this.prisma.customer.findUnique({
+        where: { id: dto.applicantId },
+      });
       if (!existingCust) {
         if (!dto.applicantName?.trim() || !dto.applicantPhone?.trim()) {
-          throw new BadRequestException('Real customer name and phone are required for a new verification applicant.');
+          throw new BadRequestException(
+            'Real customer name and phone are required for a new verification applicant.',
+          );
         }
         await this.prisma.customer.create({
           data: {
@@ -438,14 +500,16 @@ export class InternalSyncService {
       },
     });
 
-    await this.prisma.verificationAuditEvent.create({
-      data: {
-        caseId: kycCase.id,
-        action: 'SUBMITTED',
-        actor: 'MOBILE_APP',
-        notes: `Documents submitted via mobile onboarding`,
-      },
-    }).catch(() => {});
+    await this.prisma.verificationAuditEvent
+      .create({
+        data: {
+          caseId: kycCase.id,
+          action: 'SUBMITTED',
+          actor: 'MOBILE_APP',
+          notes: `Documents submitted via mobile onboarding`,
+        },
+      })
+      .catch(() => {});
 
     return {
       success: true,
@@ -515,17 +579,26 @@ export class InternalSyncService {
   }
 
   async syncUserReport(dto: SyncUserReportDto) {
-    if (!['CUSTOMER', 'COMPANION'].includes(dto.reporterType || '') ||
+    if (
+      !['CUSTOMER', 'COMPANION'].includes(dto.reporterType || '') ||
       !['CUSTOMER', 'COMPANION'].includes(dto.reportedUserType || '') ||
-      ['unknown', 'unknown_companion'].includes(dto.reportedUserId.trim().toLowerCase())) {
-      throw new BadRequestException('A report must include real user IDs and explicit reporter and reported-user types.');
+      ['unknown', 'unknown_companion'].includes(dto.reportedUserId.trim().toLowerCase())
+    ) {
+      throw new BadRequestException(
+        'A report must include real user IDs and explicit reporter and reported-user types.',
+      );
     }
     this.logger.log('[Admin S2S Sync] Syncing user report.');
-    const reportRef = dto.reportRef || `REP-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const reportRef =
+      dto.reportRef ||
+      `REP-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     let validBookingId: string | null = null;
     if (dto.bookingId) {
-      const b = await this.prisma.booking.findUnique({ where: { id: dto.bookingId }, select: { id: true } });
+      const b = await this.prisma.booking.findUnique({
+        where: { id: dto.bookingId },
+        select: { id: true },
+      });
       if (b) validBookingId = b.id;
     }
 
@@ -550,8 +623,10 @@ export class InternalSyncService {
         data: {
           incidentRef,
           incidentTypeCode: dto.categoryCode,
-          involvedCustomerIds: dto.reporterType === 'CUSTOMER' ? [dto.reporterId] : [dto.reportedUserId],
-          involvedCompanionIds: dto.reportedUserType === 'COMPANION' ? [dto.reportedUserId] : [dto.reporterId],
+          involvedCustomerIds:
+            dto.reporterType === 'CUSTOMER' ? [dto.reporterId] : [dto.reportedUserId],
+          involvedCompanionIds:
+            dto.reportedUserType === 'COMPANION' ? [dto.reportedUserId] : [dto.reporterId],
           description: dto.description,
           evidenceUrls: dto.evidenceUrls || [],
           bookingId: validBookingId,
@@ -614,7 +689,10 @@ export class InternalSyncService {
       this.prisma.disputeReason.findMany({ where: { active: true } }),
       this.prisma.cancellationReason.findMany({ where: { active: true } }),
       this.prisma.placeTypeConfig.findMany({ where: { isAllowed: true } }),
-      this.prisma.sessionDurationOption.findMany({ where: { active: true }, orderBy: { minutes: 'asc' } }),
+      this.prisma.sessionDurationOption.findMany({
+        where: { active: true },
+        orderBy: { minutes: 'asc' },
+      }),
       this.prisma.systemDefault.findUnique({ where: { id: 'singleton' } }),
       this.prisma.venue.findMany({ where: { active: true }, orderBy: { name: 'asc' } }),
       this.prisma.kYCDocumentType.findMany({ where: { active: true }, orderBy: { code: 'asc' } }),
@@ -632,12 +710,16 @@ export class InternalSyncService {
                 'platform.legal',
                 'discovery.ui',
                 'operations.waitlist',
+                'operations.matchmaking',
+                'booking_policy',
               ],
             },
           },
         })
         .catch(() => []),
-      this.prisma.discoveryRankingConfig.findUnique({ where: { id: 'singleton' } }).catch(() => null),
+      this.prisma.discoveryRankingConfig
+        .findUnique({ where: { id: 'singleton' } })
+        .catch(() => null),
       this.prisma.specialEvent
         .findMany({
           where: { active: true, endDate: { gte: now } },
@@ -647,7 +729,9 @@ export class InternalSyncService {
         .catch(() => []),
       this.prisma.cityLaunch
         .findMany({
-          include: { city: { select: { id: true, name: true, cityCode: true, state: true, active: true } } },
+          include: {
+            city: { select: { id: true, name: true, cityCode: true, state: true, active: true } },
+          },
           orderBy: { targetLaunchDate: 'asc' },
         })
         .catch(() => []),
@@ -734,7 +818,9 @@ export class InternalSyncService {
           code: k.code,
           name: this.cityLabel(k.label),
           labelI18n: k.label,
-          requiresBackDoc: ['AADHAAR', 'DL', 'DRIVING_LICENSE', 'VOTER_ID'].includes(k.code.toUpperCase()),
+          requiresBackDoc: ['AADHAAR', 'DL', 'DRIVING_LICENSE', 'VOTER_ID'].includes(
+            k.code.toUpperCase(),
+          ),
         })),
         communicationStyles: communicationStyles.map((c) => ({
           id: c.id,
@@ -783,6 +869,8 @@ export class InternalSyncService {
         legalSettings: configByKey.get('platform.legal') ?? null,
         discoveryUi: configByKey.get('discovery.ui') ?? null,
         waitlistConfig: configByKey.get('operations.waitlist') ?? null,
+        matchmakingConfig: configByKey.get('operations.matchmaking') ?? null,
+        bookingPolicy: configByKey.get('booking_policy') ?? null,
         rankingConfig,
         specialEvents: specialEvents.map((e) => ({
           id: e.id,
@@ -851,7 +939,9 @@ export class InternalSyncService {
   }
 
   async syncSupportTicket(dto: SyncTicketDto) {
-    this.logger.log(`[Admin S2S Sync] Syncing support ticket from ${dto.userType} (${dto.userId}): ${dto.subject}`);
+    this.logger.log(
+      `[Admin S2S Sync] Syncing support ticket from ${dto.userType} (${dto.userId}): ${dto.subject}`,
+    );
 
     let customerId: string | null = null;
     let companionId: string | null = null;
@@ -951,7 +1041,9 @@ export class InternalSyncService {
   }
 
   async syncTicketMessage(ticketId: string, dto: SyncTicketMessageDto) {
-    this.logger.log(`[Admin S2S Sync] Syncing ticket message for ${ticketId} from ${dto.senderType}`);
+    this.logger.log(
+      `[Admin S2S Sync] Syncing ticket message for ${ticketId} from ${dto.senderType}`,
+    );
 
     let ticket = await this.prisma.supportTicket.findFirst({
       where: {
@@ -1005,7 +1097,10 @@ export class InternalSyncService {
       },
     });
 
-    if (['RESOLVED', 'CLOSED'].includes(ticket.status) && ['CUSTOMER', 'COMPANION'].includes(dto.senderType)) {
+    if (
+      ['RESOLVED', 'CLOSED'].includes(ticket.status) &&
+      ['CUSTOMER', 'COMPANION'].includes(dto.senderType)
+    ) {
       await this.prisma.supportTicket.update({
         where: { id: ticket.id },
         data: { status: SupportTicketStatus.OPEN },
@@ -1034,7 +1129,16 @@ export class InternalSyncService {
     let sosStatus: any = 'TRIGGERED';
     if (dto.status) {
       const s = String(dto.status).toUpperCase();
-      if (['TRIGGERED', 'ACKNOWLEDGED', 'INVESTIGATING', 'RESOLVED_FALSE_ALARM', 'RESOLVED_REAL_INCIDENT', 'ESCALATED_AUTHORITIES'].includes(s)) {
+      if (
+        [
+          'TRIGGERED',
+          'ACKNOWLEDGED',
+          'INVESTIGATING',
+          'RESOLVED_FALSE_ALARM',
+          'RESOLVED_REAL_INCIDENT',
+          'ESCALATED_AUTHORITIES',
+        ].includes(s)
+      ) {
         sosStatus = s;
       } else if (s === 'ACTIVE') {
         sosStatus = 'TRIGGERED';
@@ -1080,13 +1184,17 @@ export class InternalSyncService {
           status: { in: ['TRIGGERED', 'ACKNOWLEDGED', 'INVESTIGATING', 'ESCALATED_AUTHORITIES'] },
         },
       });
-      await this.prisma.booking.update({
-        where: { id: sos.bookingId },
-        data: { sosTriggered: activeCount > 0 },
-      }).catch(() => {});
+      await this.prisma.booking
+        .update({
+          where: { id: sos.bookingId },
+          data: { sosTriggered: activeCount > 0 },
+        })
+        .catch(() => {});
     }
 
-    this.logger.warn(`🚨 [S2S SOS Sync] Recorded SOS Alert ${sos.alertRef} from ${dto.userType} ${dto.userId}`);
+    this.logger.warn(
+      `🚨 [S2S SOS Sync] Recorded SOS Alert ${sos.alertRef} from ${dto.userType} ${dto.userId}`,
+    );
     return { data: sos, message: 'SOS Alert synchronized to Admin' };
   }
 
@@ -1107,7 +1215,9 @@ export class InternalSyncService {
 
     const reasonInput = (dto.reason || 'other').trim();
     let reasonRow = await this.prisma.disputeReason.findFirst({
-      where: { OR: [{ id: reasonInput }, { code: reasonInput }, { code: reasonInput.toLowerCase() }] },
+      where: {
+        OR: [{ id: reasonInput }, { code: reasonInput }, { code: reasonInput.toLowerCase() }],
+      },
     });
     if (!reasonRow) {
       reasonRow = await this.prisma.disputeReason.findFirst();
@@ -1141,7 +1251,9 @@ export class InternalSyncService {
       },
     });
 
-    this.logger.log(`[Admin S2S Sync] Synced BookingDispute ${dispute.id} for booking ${booking.id}`);
+    this.logger.log(
+      `[Admin S2S Sync] Synced BookingDispute ${dispute.id} for booking ${booking.id}`,
+    );
     return { success: true, disputeId: dispute.id, bookingId: booking.id };
   }
 }

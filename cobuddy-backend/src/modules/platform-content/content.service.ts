@@ -31,61 +31,65 @@ export class ContentService {
   }
   async createPolicy(input: PolicyInput, user: AuthStaffPayload) {
     requireGlobal(user);
-    return this.db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.type}))`;
-      const versions = await tx.policyDocument.findMany({
-        where: { docKey: input.type },
-        select: { version: true },
+    return this.db
+      .$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.type}))`;
+        const versions = await tx.policyDocument.findMany({
+          where: { docKey: input.type },
+          select: { version: true },
+        });
+        const latest = versions.reduce(
+          (max, row) => Math.max(max, Number.parseInt(row.version, 10) || 0),
+          0,
+        );
+        return tx.policyDocument.create({
+          data: {
+            docKey: input.type,
+            version: `${latest + 1}.0`,
+            title: input.title.en,
+            content: input.content.en,
+            titleI18n: input.title,
+            contentI18n: input.content,
+            effectiveOn: new Date(),
+          },
+        });
+      })
+      .then((res) => {
+        this.masterData?.invalidateBundleCache();
+        return res;
       });
-      const latest = versions.reduce(
-        (max, row) => Math.max(max, Number.parseInt(row.version, 10) || 0),
-        0,
-      );
-      return tx.policyDocument.create({
-        data: {
-          docKey: input.type,
-          version: `${latest + 1}.0`,
-          title: input.title.en,
-          content: input.content.en,
-          titleI18n: input.title,
-          contentI18n: input.content,
-          effectiveOn: new Date(),
-        },
-      });
-    }).then((res) => {
-      this.masterData?.invalidateBundleCache();
-      return res;
-    });
   }
   async policyStatus(id: string, status: string, user: AuthStaffPayload) {
     requireGlobal(user);
-    return this.db.$transaction(
-      async (tx) => {
-        const policy = await tx.policyDocument.findUniqueOrThrow({ where: { id } });
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${policy.docKey}))`;
-        if (policy.publishStatus !== 'DRAFT' && status === 'DRAFT')
-          throw new ConflictException('Published versions are immutable. Create a new version.');
-        if (status === 'PUBLISHED') {
-          if (!policy.content.trim())
-            throw new ConflictException('Add document content before publication');
-          await tx.policyDocument.updateMany({
-            where: { docKey: policy.docKey, publishStatus: 'PUBLISHED', id: { not: id } },
-            data: { publishStatus: 'ARCHIVED' },
+    return this.db
+      .$transaction(
+        async (tx) => {
+          const policy = await tx.policyDocument.findUniqueOrThrow({ where: { id } });
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${policy.docKey}))`;
+          if (policy.publishStatus !== 'DRAFT' && status === 'DRAFT')
+            throw new ConflictException('Published versions are immutable. Create a new version.');
+          if (status === 'PUBLISHED') {
+            if (!policy.content.trim())
+              throw new ConflictException('Add document content before publication');
+            await tx.policyDocument.updateMany({
+              where: { docKey: policy.docKey, publishStatus: 'PUBLISHED', id: { not: id } },
+              data: { publishStatus: 'ARCHIVED' },
+            });
+          }
+          return tx.policyDocument.update({
+            where: { id },
+            data: {
+              publishStatus: status,
+              ...(status === 'PUBLISHED' ? { publishedBy: user.sub, effectiveOn: new Date() } : {}),
+            },
           });
-        }
-        return tx.policyDocument.update({
-          where: { id },
-          data: {
-            publishStatus: status,
-            ...(status === 'PUBLISHED' ? { publishedBy: user.sub, effectiveOn: new Date() } : {}),
-          },
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    ).then((res) => {
-      this.masterData?.invalidateBundleCache();
-      return res;
-    });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      )
+      .then((res) => {
+        this.masterData?.invalidateBundleCache();
+        return res;
+      });
   }
   async updatePolicy(id: string, input: PolicyInput, user: AuthStaffPayload) {
     requireGlobal(user);

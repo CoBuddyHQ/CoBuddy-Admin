@@ -122,7 +122,7 @@ export default function PolicyDocsPage() {
         <TabsContent value="documents" className="space-y-6">
           <Card>
             <CardHeader>
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
                   <CardTitle>Active Documents</CardTitle>
                   <CardDescription>Draft and publish legal platform documents.</CardDescription>
@@ -327,7 +327,7 @@ export default function PolicyDocsPage() {
 
           <Card>
             <CardHeader>
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
                   <CardTitle>Consent Audit Trail</CardTitle>
                   <CardDescription>Immutable log of user policy acceptances.</CardDescription>

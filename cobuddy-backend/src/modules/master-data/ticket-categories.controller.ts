@@ -4,7 +4,7 @@ import { Roles } from '@/common/decorators/auth.decorators';
 import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { FilterQueryDto } from '@/common/dto/pagination.dto';
 import { MasterDataService } from './master-data.service';
-import { CreateTicketCategoryDto } from './dto/master-data.dto';
+import { CreateTicketCategoryDto, UpdateCodeLabelDto } from './dto/master-data.dto';
 
 @Controller('master-data/ticket-categories')
 @Roles(StaffRole.SUPER_ADMIN)
@@ -27,6 +27,19 @@ export class TicketCategoriesController {
     this.service.invalidateBundleCache();
     const record = await this.service.create('ticketCategory', dto);
     return { data: record, message: 'Ticket category created' };
+  }
+
+  @Patch(':id')
+  @AuditLog({
+    action: 'UPDATE_TICKET_CATEGORY',
+    module: 'masterData',
+    resourceType: 'TicketCategory',
+    resourceIdParam: 'id',
+  })
+  async update(@Param('id') id: string, @Body() dto: UpdateCodeLabelDto) {
+    this.service.invalidateBundleCache();
+    const record = await this.service.update('ticketCategory', id, dto);
+    return { data: record, message: 'Ticket category updated' };
   }
 
   @Patch(':id/toggle')

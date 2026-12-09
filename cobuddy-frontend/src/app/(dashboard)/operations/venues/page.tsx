@@ -127,7 +127,7 @@ export default function VenuesPage() {
       <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
         <Card>
           <CardHeader>
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-3">
               <div>
                 <CardTitle>Featured Venues (Layer 1)</CardTitle>
                 <CardDescription>

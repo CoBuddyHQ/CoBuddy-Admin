@@ -147,7 +147,8 @@ export class ModerationService {
       return {
         ...item,
         reporterName:
-          nameMap.get(item.reporterId) || (item.reporterType === 'CUSTOMER' ? 'Customer' : 'Companion'),
+          nameMap.get(item.reporterId) ||
+          (item.reporterType === 'CUSTOMER' ? 'Customer' : 'Companion'),
         reportedUserName:
           nameMap.get(item.reportedUserId) ||
           descReportedName ||
@@ -257,16 +258,21 @@ export class ModerationService {
     if (report.reportedUserType === 'CUSTOMER') {
       await this.prisma.customer.update({ where: { id: report.reportedUserId }, data: userUpdate });
       if (internalSecret) {
-        const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(/\/+$/, '');
-        fetch(`${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(report.reportedUserId)}/ban`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key': internalSecret,
+        const customerApiUrl = (
+          process.env.CUSTOMER_API_URL || 'http://customer-backend:4002'
+        ).replace(/\/+$/, '');
+        fetch(
+          `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(report.reportedUserId)}/ban`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ isBanned: true, reason: dto.reason }),
+            signal: AbortSignal.timeout(5000),
           },
-          body: JSON.stringify({ isBanned: true, reason: dto.reason }),
-          signal: AbortSignal.timeout(5000),
-        }).catch(() => {});
+        ).catch(() => {});
       }
     } else if (report.reportedUserType === 'COMPANION') {
       await this.prisma.companion.update({
@@ -274,16 +280,21 @@ export class ModerationService {
         data: userUpdate,
       });
       if (internalSecret) {
-        const companionApiUrl = (process.env.COMPANION_API_URL || 'http://companion-backend:4001').replace(/\/+$/, '');
-        fetch(`${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(report.reportedUserId)}/ban`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key': internalSecret,
+        const companionApiUrl = (
+          process.env.COMPANION_API_URL || 'http://companion-backend:4001'
+        ).replace(/\/+$/, '');
+        fetch(
+          `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(report.reportedUserId)}/ban`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ isBanned: true, reason: dto.reason }),
+            signal: AbortSignal.timeout(5000),
           },
-          body: JSON.stringify({ isBanned: true, reason: dto.reason }),
-          signal: AbortSignal.timeout(5000),
-        }).catch(() => {});
+        ).catch(() => {});
       }
     }
 
@@ -321,19 +332,26 @@ export class ModerationService {
       this.prisma.userBan.count({ where }),
     ]);
 
-    const customerIds = items.filter(b => b.userType === 'CUSTOMER').map(b => b.userId);
-    const companionIds = items.filter(b => b.userType === 'COMPANION').map(b => b.userId);
+    const customerIds = items.filter((b) => b.userType === 'CUSTOMER').map((b) => b.userId);
+    const companionIds = items.filter((b) => b.userType === 'COMPANION').map((b) => b.userId);
     const [customers, companions] = await Promise.all([
-      this.prisma.customer.findMany({ where: { id: { in: customerIds } }, select: { id: true, name: true } }),
-      this.prisma.companion.findMany({ where: { id: { in: companionIds } }, select: { id: true, name: true } }),
+      this.prisma.customer.findMany({
+        where: { id: { in: customerIds } },
+        select: { id: true, name: true },
+      }),
+      this.prisma.companion.findMany({
+        where: { id: { in: companionIds } },
+        select: { id: true, name: true },
+      }),
     ]);
     const nameMap = new Map<string, string>();
-    customers.forEach(c => nameMap.set(c.id, c.name));
-    companions.forEach(c => nameMap.set(c.id, c.name));
+    customers.forEach((c) => nameMap.set(c.id, c.name));
+    companions.forEach((c) => nameMap.set(c.id, c.name));
 
-    const enriched = items.map(item => ({
+    const enriched = items.map((item) => ({
       ...item,
-      userName: nameMap.get(item.userId) || (item.userType === 'COMPANION' ? 'Companion' : 'Customer'),
+      userName:
+        nameMap.get(item.userId) || (item.userType === 'COMPANION' ? 'Companion' : 'Customer'),
     }));
 
     return {
@@ -379,32 +397,46 @@ export class ModerationService {
     const userUpdate: any = { status: 'BANNED' };
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
     if (dto.userType === 'CUSTOMER') {
-      await this.prisma.customer.update({ where: { id: dto.userId }, data: userUpdate }).catch(() => {});
+      await this.prisma.customer
+        .update({ where: { id: dto.userId }, data: userUpdate })
+        .catch(() => {});
       if (internalSecret) {
-        const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(/\/+$/, '');
-        fetch(`${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(dto.userId)}/ban`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key': internalSecret,
+        const customerApiUrl = (
+          process.env.CUSTOMER_API_URL || 'http://customer-backend:4002'
+        ).replace(/\/+$/, '');
+        fetch(
+          `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(dto.userId)}/ban`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ isBanned: true, reason: dto.reason }),
+            signal: AbortSignal.timeout(5000),
           },
-          body: JSON.stringify({ isBanned: true, reason: dto.reason }),
-          signal: AbortSignal.timeout(5000),
-        }).catch(() => {});
+        ).catch(() => {});
       }
     } else if (dto.userType === 'COMPANION') {
-      await this.prisma.companion.update({ where: { id: dto.userId }, data: userUpdate }).catch(() => {});
+      await this.prisma.companion
+        .update({ where: { id: dto.userId }, data: userUpdate })
+        .catch(() => {});
       if (internalSecret) {
-        const companionApiUrl = (process.env.COMPANION_API_URL || 'http://companion-backend:4001').replace(/\/+$/, '');
-        fetch(`${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(dto.userId)}/ban`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key': internalSecret,
+        const companionApiUrl = (
+          process.env.COMPANION_API_URL || 'http://companion-backend:4001'
+        ).replace(/\/+$/, '');
+        fetch(
+          `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(dto.userId)}/ban`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ isBanned: true, reason: dto.reason }),
+            signal: AbortSignal.timeout(5000),
           },
-          body: JSON.stringify({ isBanned: true, reason: dto.reason }),
-          signal: AbortSignal.timeout(5000),
-        }).catch(() => {});
+        ).catch(() => {});
       }
     }
 
@@ -425,32 +457,46 @@ export class ModerationService {
     const userUpdate: any = { status: 'ACTIVE' };
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
     if (ban.userType === 'CUSTOMER') {
-      await this.prisma.customer.update({ where: { id: ban.userId }, data: userUpdate }).catch(() => {});
+      await this.prisma.customer
+        .update({ where: { id: ban.userId }, data: userUpdate })
+        .catch(() => {});
       if (internalSecret) {
-        const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(/\/+$/, '');
-        fetch(`${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(ban.userId)}/ban`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key': internalSecret,
+        const customerApiUrl = (
+          process.env.CUSTOMER_API_URL || 'http://customer-backend:4002'
+        ).replace(/\/+$/, '');
+        fetch(
+          `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(ban.userId)}/ban`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ isBanned: false, reason: dto.reason }),
+            signal: AbortSignal.timeout(5000),
           },
-          body: JSON.stringify({ isBanned: false, reason: dto.reason }),
-          signal: AbortSignal.timeout(5000),
-        }).catch(() => {});
+        ).catch(() => {});
       }
     } else if (ban.userType === 'COMPANION') {
-      await this.prisma.companion.update({ where: { id: ban.userId }, data: userUpdate }).catch(() => {});
+      await this.prisma.companion
+        .update({ where: { id: ban.userId }, data: userUpdate })
+        .catch(() => {});
       if (internalSecret) {
-        const companionApiUrl = (process.env.COMPANION_API_URL || 'http://companion-backend:4001').replace(/\/+$/, '');
-        fetch(`${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(ban.userId)}/ban`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key': internalSecret,
+        const companionApiUrl = (
+          process.env.COMPANION_API_URL || 'http://companion-backend:4001'
+        ).replace(/\/+$/, '');
+        fetch(
+          `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(ban.userId)}/ban`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ isBanned: false, reason: dto.reason }),
+            signal: AbortSignal.timeout(5000),
           },
-          body: JSON.stringify({ isBanned: false, reason: dto.reason }),
-          signal: AbortSignal.timeout(5000),
-        }).catch(() => {});
+        ).catch(() => {});
       }
     }
 
@@ -470,23 +516,31 @@ export class ModerationService {
   }
 
   async listFlaggedChats(dto: ListFlaggedChatsDto) {
-    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(/\/+$/, '');
+    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(
+      /\/+$/,
+      '',
+    );
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
 
     if (!internalSecret) {
-      throw new ServiceUnavailableException('Internal service secret not configured for chat inspection');
+      throw new ServiceUnavailableException(
+        'Internal service secret not configured for chat inspection',
+      );
     }
 
     try {
       const page = Number(dto.page || 1);
       const pageSize = Number(dto.pageSize || 20);
-      const res = await fetch(`${customerApiUrl}/api/v1/internal/chat/admin/flagged?page=${page}&pageSize=${pageSize}`, {
-        method: 'GET',
-        headers: {
-          'X-Internal-Service-Key': internalSecret,
+      const res = await fetch(
+        `${customerApiUrl}/api/v1/internal/chat/admin/flagged?page=${page}&pageSize=${pageSize}`,
+        {
+          method: 'GET',
+          headers: {
+            'X-Internal-Service-Key': internalSecret,
+          },
+          signal: AbortSignal.timeout(5000),
         },
-        signal: AbortSignal.timeout(5000),
-      });
+      );
 
       if (!res.ok) {
         throw new ServiceUnavailableException(`Customer backend returned error ${res.status}`);
@@ -518,21 +572,29 @@ export class ModerationService {
   }
 
   async getFlaggedChat(chatId: string) {
-    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(/\/+$/, '');
+    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(
+      /\/+$/,
+      '',
+    );
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
 
     if (!internalSecret) {
-      throw new ServiceUnavailableException('No decision was saved: internal service secret not configured');
+      throw new ServiceUnavailableException(
+        'No decision was saved: internal service secret not configured',
+      );
     }
 
     try {
-      const res = await fetch(`${customerApiUrl}/api/v1/internal/chat/admin/conversations/${chatId}/transcript`, {
-        method: 'GET',
-        headers: {
-          'X-Internal-Service-Key': internalSecret,
+      const res = await fetch(
+        `${customerApiUrl}/api/v1/internal/chat/admin/conversations/${chatId}/transcript`,
+        {
+          method: 'GET',
+          headers: {
+            'X-Internal-Service-Key': internalSecret,
+          },
+          signal: AbortSignal.timeout(5000),
         },
-        signal: AbortSignal.timeout(5000),
-      });
+      );
 
       if (!res.ok) {
         throw new NotFoundException(`Flagged chat transcript for ${chatId} not found`);
@@ -553,7 +615,11 @@ export class ModerationService {
         status: flaggedMsg?.isFlagged === false ? 'REVIEWED' : 'PENDING',
         transcript: messages.map((m: any) => ({
           id: m.id,
-          senderId: m.senderName || (m.senderType === 'customer' ? (conv.customerName || 'Customer') : (conv.companionName || 'Companion')),
+          senderId:
+            m.senderName ||
+            (m.senderType === 'customer'
+              ? conv.customerName || 'Customer'
+              : conv.companionName || 'Companion'),
           text: m.text,
           at: m.createdAt,
           flagged: Boolean(m.isFlagged),
@@ -565,34 +631,38 @@ export class ModerationService {
     }
   }
 
-  async decideFlaggedChat(
-    chatId: string,
-    dto: DecideFlaggedChatDto,
-    user?: AuthStaffPayload,
-  ) {
-    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(/\/+$/, '');
+  async decideFlaggedChat(chatId: string, dto: DecideFlaggedChatDto, user?: AuthStaffPayload) {
+    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(
+      /\/+$/,
+      '',
+    );
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
 
     if (!internalSecret) {
-      throw new ServiceUnavailableException('No decision was saved: internal service secret not configured');
+      throw new ServiceUnavailableException(
+        'No decision was saved: internal service secret not configured',
+      );
     }
 
     let backendResult: any = null;
     try {
-      const res = await fetch(`${customerApiUrl}/api/v1/internal/chat/admin/messages/${chatId}/flag-decision`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Internal-Service-Key': internalSecret,
+      const res = await fetch(
+        `${customerApiUrl}/api/v1/internal/chat/admin/messages/${chatId}/flag-decision`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Internal-Service-Key': internalSecret,
+          },
+          body: JSON.stringify({
+            action: dto.action,
+            note: dto.note,
+            staffId: user?.sub || 'system',
+            staffName: user?.name || 'Admin Moderator',
+          }),
+          signal: AbortSignal.timeout(5000),
         },
-        body: JSON.stringify({
-          action: dto.action,
-          note: dto.note,
-          staffId: user?.sub || 'system',
-          staffName: user?.name || 'Admin Moderator',
-        }),
-        signal: AbortSignal.timeout(5000),
-      });
+      );
 
       if (res.ok) {
         backendResult = await res.json();
@@ -602,20 +672,22 @@ export class ModerationService {
     }
 
     // Persist real audit log in Admin database
-    await this.prisma.auditLog.create({
-      data: {
-        adminId: user?.sub || 'admin',
-        adminName: user?.name || 'Moderator',
-        action: `FLAGGED_CHAT_${dto.action}`,
-        moduleAffected: 'moderation',
-        details: `Decided flagged message ${chatId}: action=${dto.action}, note=${dto.note || 'None'}`,
-        resourceType: 'FLAGGED_CHAT',
-        resourceId: chatId,
-        newValues: { action: dto.action, note: dto.note },
-      },
-    }).catch((err) => {
-      this.logger.warn(`Failed to write audit log for flagged chat decision: ${err.message}`);
-    });
+    await this.prisma.auditLog
+      .create({
+        data: {
+          adminId: user?.sub || 'admin',
+          adminName: user?.name || 'Moderator',
+          action: `FLAGGED_CHAT_${dto.action}`,
+          moduleAffected: 'moderation',
+          details: `Decided flagged message ${chatId}: action=${dto.action}, note=${dto.note || 'None'}`,
+          resourceType: 'FLAGGED_CHAT',
+          resourceId: chatId,
+          newValues: { action: dto.action, note: dto.note },
+        },
+      })
+      .catch((err) => {
+        this.logger.warn(`Failed to write audit log for flagged chat decision: ${err.message}`);
+      });
 
     return {
       chatId,

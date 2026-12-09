@@ -80,21 +80,31 @@ export class CustomersService {
     });
 
     const isBanned = dto.status === 'SUSPENDED' || dto.status === 'BANNED';
-    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(/\/+$/, '');
+    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(
+      /\/+$/,
+      '',
+    );
     try {
-      await fetch(`${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(id)}/ban`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Internal-Service-Key': process.env.INTERNAL_SERVICE_SECRET || 'local-audit-placeholder-not-a-secret-20261018',
+      await fetch(
+        `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(id)}/ban`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Internal-Service-Key':
+              process.env.INTERNAL_SERVICE_SECRET ||
+              'local-audit-placeholder-not-a-secret-20261018',
+          },
+          body: JSON.stringify({
+            isBanned,
+            reason: `Account status updated to ${dto.status} by Admin`,
+            phone: customer.phone,
+          }),
         },
-        body: JSON.stringify({
-          isBanned,
-          reason: `Account status updated to ${dto.status} by Admin`,
-          phone: customer.phone,
-        }),
-      });
-      this.logger.log(`Synced customer ${id} ban status (isBanned: ${isBanned}) to customer-backend`);
+      );
+      this.logger.log(
+        `Synced customer ${id} ban status (isBanned: ${isBanned}) to customer-backend`,
+      );
     } catch (e: any) {
       this.logger.warn(`Failed to dispatch S2S customer ban update: ${e?.message}`);
     }

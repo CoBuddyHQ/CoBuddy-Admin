@@ -99,6 +99,18 @@ export default function MasterDataPage() {
     addKYCDocumentType,
     addAreaToCity,
     toggleArea,
+    updateCity,
+    updateInterest,
+    updateTicketCategory,
+    updateIncidentType,
+    updateCommunicationStyle,
+    updateActivityPace,
+    updateSessionDuration,
+    updateNotificationCategory,
+    updateReviewTag,
+    updateDisputeReason,
+    updateCancellationReason,
+    updateKYCDocumentType,
     updateCityServiceHours,
     updatePlaceType,
     updateDefaults,
@@ -526,15 +538,21 @@ export default function MasterDataPage() {
 
       <AddCityModal
         open={isCityModalOpen}
-        onOpenChange={setIsCityModalOpen}
-        onSubmit={addCity}
+        onOpenChange={(open: boolean) => {
+          setIsCityModalOpen(open);
+          if (!open) setEditCity(undefined);
+        }}
+        onSubmit={(data: any) => (editCity ? updateCity(data) : addCity(data))}
         appLanguages={appLanguages}
         initialData={editCity}
       />
       <AddInterestModal
         open={isInterestModalOpen}
-        onOpenChange={setIsInterestModalOpen}
-        onSubmit={addInterest}
+        onOpenChange={(open: boolean) => {
+          setIsInterestModalOpen(open);
+          if (!open) setEditInterest(undefined);
+        }}
+        onSubmit={(data: any) => (editInterest ? updateInterest(data) : addInterest(data))}
         appLanguages={appLanguages}
         initialData={editInterest}
       />
@@ -550,87 +568,141 @@ export default function MasterDataPage() {
       />
       <GenericCodeLabelModal
         open={isTicketCategoryModalOpen}
-        onOpenChange={setIsTicketCategoryModalOpen}
-        onSubmit={addTicketCategory}
+        onOpenChange={(open: boolean) => {
+          setIsTicketCategoryModalOpen(open);
+          if (!open) setEditTicketCategory(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editTicketCategory ? updateTicketCategory(data) : addTicketCategory(data)
+        }
         appLanguages={appLanguages}
         initialData={editTicketCategory}
         title="Ticket Category"
       />
       <GenericCodeLabelModal
         open={isIncidentTypeModalOpen}
-        onOpenChange={setIsIncidentTypeModalOpen}
-        onSubmit={addIncidentType}
+        onOpenChange={(open: boolean) => {
+          setIsIncidentTypeModalOpen(open);
+          if (!open) setEditIncidentType(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editIncidentType ? updateIncidentType(data) : addIncidentType(data)
+        }
         appLanguages={appLanguages}
         initialData={editIncidentType}
         title="Incident Type"
       />
       <GenericCodeLabelModal
         open={isCommunicationStyleModalOpen}
-        onOpenChange={setIsCommunicationStyleModalOpen}
-        onSubmit={addCommunicationStyle}
+        onOpenChange={(open: boolean) => {
+          setIsCommunicationStyleModalOpen(open);
+          if (!open) setEditCommunicationStyle(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editCommunicationStyle ? updateCommunicationStyle(data) : addCommunicationStyle(data)
+        }
         appLanguages={appLanguages}
         initialData={editCommunicationStyle}
         title="Communication Style"
       />
       <GenericCodeLabelModal
         open={isActivityPaceModalOpen}
-        onOpenChange={setIsActivityPaceModalOpen}
-        onSubmit={addActivityPace}
+        onOpenChange={(open: boolean) => {
+          setIsActivityPaceModalOpen(open);
+          if (!open) setEditActivityPace(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editActivityPace ? updateActivityPace(data) : addActivityPace(data)
+        }
         appLanguages={appLanguages}
         initialData={editActivityPace}
         title="Activity Pace"
       />
       <AddSessionDurationModal
         open={isSessionDurationModalOpen}
-        onOpenChange={setIsSessionDurationModalOpen}
-        onSubmit={addSessionDuration}
+        onOpenChange={(open: boolean) => {
+          setIsSessionDurationModalOpen(open);
+          if (!open) setEditSessionDuration(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editSessionDuration ? updateSessionDuration(data) : addSessionDuration(data)
+        }
         appLanguages={appLanguages}
         initialData={editSessionDuration}
       />
       <GenericCodeLabelModal
         open={isNotificationCategoryModalOpen}
-        onOpenChange={setIsNotificationCategoryModalOpen}
-        onSubmit={addNotificationCategory}
+        onOpenChange={(open: boolean) => {
+          setIsNotificationCategoryModalOpen(open);
+          if (!open) setEditNotificationCategory(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editNotificationCategory
+            ? updateNotificationCategory(data)
+            : addNotificationCategory(data)
+        }
         appLanguages={appLanguages}
         initialData={editNotificationCategory}
         title="Notification Category"
       />
       <AddReviewTagModal
         open={isReviewTagModalOpen}
-        onOpenChange={setIsReviewTagModalOpen}
-        onSubmit={addReviewTag}
+        onOpenChange={(open: boolean) => {
+          setIsReviewTagModalOpen(open);
+          if (!open) setEditReviewTag(undefined);
+        }}
+        onSubmit={(data: any) => (editReviewTag ? updateReviewTag(data) : addReviewTag(data))}
         appLanguages={appLanguages}
         initialData={editReviewTag}
       />
       <GenericCodeLabelModal
         open={isDisputeReasonModalOpen}
-        onOpenChange={setIsDisputeReasonModalOpen}
-        onSubmit={addDisputeReason}
+        onOpenChange={(open: boolean) => {
+          setIsDisputeReasonModalOpen(open);
+          if (!open) setEditDisputeReason(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editDisputeReason ? updateDisputeReason(data) : addDisputeReason(data)
+        }
         appLanguages={appLanguages}
         initialData={editDisputeReason}
         title="Dispute Reason"
       />
       <AddCancellationReasonModal
         open={isCancellationReasonModalOpen}
-        onOpenChange={setIsCancellationReasonModalOpen}
-        onSubmit={addCancellationReason}
+        onOpenChange={(open: boolean) => {
+          setIsCancellationReasonModalOpen(open);
+          if (!open) setEditCancellationReason(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editCancellationReason ? updateCancellationReason(data) : addCancellationReason(data)
+        }
         appLanguages={appLanguages}
         initialData={editCancellationReason}
       />
       <GenericCodeLabelModal
         open={isKYCDocumentTypeModalOpen}
-        onOpenChange={setIsKYCDocumentTypeModalOpen}
-        onSubmit={addKYCDocumentType}
+        onOpenChange={(open: boolean) => {
+          setIsKYCDocumentTypeModalOpen(open);
+          if (!open) setEditKYCDocumentType(undefined);
+        }}
+        onSubmit={(data: any) =>
+          editKYCDocumentType ? updateKYCDocumentType(data) : addKYCDocumentType(data)
+        }
         appLanguages={appLanguages}
         initialData={editKYCDocumentType}
         title="KYC Document Type"
       />
       <AddPlaceTypeModal
         open={isPlaceTypeModalOpen}
-        onOpenChange={setIsPlaceTypeModalOpen}
+        onOpenChange={(open: boolean) => {
+          setIsPlaceTypeModalOpen(open);
+          if (!open) setEditPlaceType(undefined);
+        }}
         onSubmit={(data: any) => {
           updatePlaceType(data);
           setIsPlaceTypeModalOpen(false);
+          setEditPlaceType(undefined);
         }}
         appLanguages={appLanguages}
         initialData={editPlaceType}

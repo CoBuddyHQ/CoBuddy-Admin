@@ -4,7 +4,7 @@ import { Roles } from '@/common/decorators/auth.decorators';
 import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { FilterQueryDto } from '@/common/dto/pagination.dto';
 import { MasterDataService } from './master-data.service';
-import { CreateCommunicationStyleDto } from './dto/master-data.dto';
+import { CreateCommunicationStyleDto, UpdateCodeLabelDto } from './dto/master-data.dto';
 
 @Controller('master-data/communication-styles')
 @Roles(StaffRole.SUPER_ADMIN)
@@ -27,6 +27,19 @@ export class CommunicationStylesController {
     this.service.invalidateBundleCache();
     const record = await this.service.create('communicationStyleOption', dto);
     return { data: record, message: 'Communication style created' };
+  }
+
+  @Patch(':id')
+  @AuditLog({
+    action: 'UPDATE_COMMUNICATION_STYLE',
+    module: 'masterData',
+    resourceType: 'CommunicationStyleOption',
+    resourceIdParam: 'id',
+  })
+  async update(@Param('id') id: string, @Body() dto: UpdateCodeLabelDto) {
+    this.service.invalidateBundleCache();
+    const record = await this.service.update('communicationStyleOption', id, dto);
+    return { data: record, message: 'Communication style updated' };
   }
 
   @Patch(':id/toggle')

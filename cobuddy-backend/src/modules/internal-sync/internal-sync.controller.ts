@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { Public } from '@/common/decorators/auth.decorators';
 import { InternalServiceGuard } from '@/common/guards/internal-service.guard';
 import { InternalSyncService } from './internal-sync.service';
@@ -74,10 +83,7 @@ export class InternalSyncController {
   @Public()
   @UseGuards(InternalServiceGuard)
   @HttpCode(HttpStatus.OK)
-  async syncTicketMessage(
-    @Param('id') id: string,
-    @Body() dto: SyncTicketMessageDto,
-  ) {
+  async syncTicketMessage(@Param('id') id: string, @Body() dto: SyncTicketMessageDto) {
     return this.service.syncTicketMessage(id, dto);
   }
 

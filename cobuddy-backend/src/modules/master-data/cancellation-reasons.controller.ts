@@ -4,7 +4,7 @@ import { Roles } from '@/common/decorators/auth.decorators';
 import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { FilterQueryDto } from '@/common/dto/pagination.dto';
 import { MasterDataService } from './master-data.service';
-import { CreateCancellationReasonDto } from './dto/master-data.dto';
+import { CreateCancellationReasonDto, UpdateCancellationReasonDto } from './dto/master-data.dto';
 
 @Controller('master-data/cancellation-reasons')
 @Roles(StaffRole.SUPER_ADMIN)
@@ -27,6 +27,19 @@ export class CancellationReasonsController {
     this.service.invalidateBundleCache();
     const record = await this.service.create('cancellationReason', dto);
     return { data: record, message: 'Cancellation reason created' };
+  }
+
+  @Patch(':id')
+  @AuditLog({
+    action: 'UPDATE_CANCELLATION_REASON',
+    module: 'masterData',
+    resourceType: 'CancellationReason',
+    resourceIdParam: 'id',
+  })
+  async update(@Param('id') id: string, @Body() dto: UpdateCancellationReasonDto) {
+    this.service.invalidateBundleCache();
+    const record = await this.service.update('cancellationReason', id, dto);
+    return { data: record, message: 'Cancellation reason updated' };
   }
 
   @Patch(':id/toggle')

@@ -138,7 +138,7 @@ export default function TrainingPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-3">
             <div>
               <CardTitle>Training Modules</CardTitle>
               <CardDescription>
@@ -198,7 +198,7 @@ export default function TrainingPage() {
                       <SelectContent>
                         <SelectItem value="SAFETY">Safety</SelectItem>
                         <SelectItem value="BEST_PRACTICES">Best Practices</SelectItem>
-                        <SelectItem value="GUIDELINES">Guidelines</SelectItem>
+                        <SelectItem value="ONBOARDING">Onboarding</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

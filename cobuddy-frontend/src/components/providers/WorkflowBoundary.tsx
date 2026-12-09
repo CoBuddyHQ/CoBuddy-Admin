@@ -1,11 +1,13 @@
 'use client';
 import { Component, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQueryClient, useIsMutating } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 
 interface BoundaryProps {
   children: ReactNode;
   retry: () => Promise<void>;
+  onSignIn: () => void;
 }
 
 interface BoundaryState {
@@ -22,7 +24,10 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
   override render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert" className="space-y-3 p-6 max-w-xl mx-auto my-12 bg-card rounded-lg border border-border">
+      <div
+        role="alert"
+        className="space-y-3 p-6 max-w-xl mx-auto my-12 bg-card rounded-lg border border-border"
+      >
         <h1 className="text-xl font-semibold">Unable to load this module</h1>
         <p className="text-sm text-muted-foreground">
           {this.state.error?.message || 'Check your connection and access permissions, then retry.'}
@@ -41,12 +46,7 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
           >
             {this.state.retrying ? 'Retrying...' : 'Try again'}
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (typeof window !== 'undefined') window.location.href = '/login';
-            }}
-          >
+          <Button variant="outline" onClick={this.props.onSignIn}>
             Sign in again
           </Button>
         </div>
@@ -56,9 +56,11 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
 }
 export function WorkflowBoundary({ children }: { children: ReactNode }) {
   const client = useQueryClient();
+  const router = useRouter();
   const pending = useIsMutating({ predicate: (mutation) => mutation.meta?.workflow === true });
   return (
     <Boundary
+      onSignIn={() => router.push('/login')}
       retry={async () => {
         await client.invalidateQueries();
         await client.resetQueries();

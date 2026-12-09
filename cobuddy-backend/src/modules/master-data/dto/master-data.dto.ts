@@ -145,3 +145,50 @@ export class UpdateSystemDefaultsDto {
   @IsOptional() @IsString() serviceHoursClose?: string;
   @IsOptional() @IsNumber() @Min(0) @Max(100) platformFeePercent?: number;
 }
+
+export class UpdateCityDto {
+  @IsOptional() @IsString() cityCode?: string;
+  @IsOptional() @IsObject() name?: Record<string, any>;
+  @IsOptional() @IsString() state?: string;
+  @IsOptional() @IsString() country?: string;
+  @IsOptional() @IsBoolean() active?: boolean;
+  @IsOptional() @IsNumber() lat?: number;
+  @IsOptional() @IsNumber() lng?: number;
+  @IsOptional() @IsString() serviceHoursOpen?: string;
+  @IsOptional() @IsString() serviceHoursClose?: string;
+}
+
+export class UpdateInterestDto {
+  @IsOptional() @IsObject() name?: Record<string, any>;
+  @IsOptional() @IsEnum(InterestType) type?: InterestType;
+  @IsOptional() @IsString() icon?: string;
+  @IsOptional() @IsNumber() @Min(0.1) @Max(10) basePriceMultiplier?: number;
+  @IsOptional() @IsBoolean() active?: boolean;
+}
+
+export class UpdateCodeLabelDto {
+  @IsOptional() @IsString() code?: string;
+  @IsOptional() @IsObject() label?: Record<string, any>;
+  @IsOptional() @IsBoolean() active?: boolean;
+}
+
+export class UpdateSessionDurationDto {
+  @IsOptional() @Type(() => Number) @IsNumber() minutes?: number;
+  @IsOptional() @IsObject() label?: Record<string, any>;
+  @IsOptional() @IsBoolean() active?: boolean;
+}
+
+export class UpdateReviewTagDto {
+  @IsOptional() @IsString() code?: string;
+  @IsOptional() @IsObject() label?: Record<string, any>;
+  @IsOptional() @IsEnum(ReviewTagPolarity) polarity?: ReviewTagPolarity;
+  @IsOptional() @IsEnum(ReviewTagAppliesTo) appliesTo?: ReviewTagAppliesTo;
+  @IsOptional() @IsBoolean() active?: boolean;
+}
+
+export class UpdateCancellationReasonDto {
+  @IsOptional() @IsString() code?: string;
+  @IsOptional() @IsObject() label?: Record<string, any>;
+  @IsOptional() @IsEnum(CancellationReasonAppliesTo) appliesTo?: CancellationReasonAppliesTo;
+  @IsOptional() @IsBoolean() active?: boolean;
+}

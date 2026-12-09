@@ -115,7 +115,7 @@ export default function TicketsPage() {
         title="Support Tickets"
         description="Manage customer and companion support inquiries, routing, and escalation."
         action={
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <Select value={categoryFilter} onValueChange={(val) => setCategoryFilter(val || 'ALL')}>
               <SelectTrigger className="w-[180px] bg-background">
                 <SelectValue placeholder="Category Filter" />
@@ -248,7 +248,7 @@ export default function TicketsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         variant="outline"
                         size="sm"
@@ -276,26 +276,30 @@ export default function TicketsPage() {
                           >
                             <CheckCircle className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => handleStatusChange(ticket, 'CLOSED')}
-                            title="Close Ticket"
-                          >
-                            Close
-                          </Button>
                         </>
                       ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            void updateStatus({ id: ticket.id, status: 'OPEN' }).catch(() => {});
-                          }}
-                          title="Reopen Ticket"
-                        >
-                          <RefreshCw className="h-4 w-4 mr-1" /> Reopen
-                        </Button>
+                        <>
+                          {ticket.status === 'RESOLVED' && (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => handleStatusChange(ticket, 'CLOSED')}
+                              title="Close Ticket"
+                            >
+                              Close
+                            </Button>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              void updateStatus({ id: ticket.id, status: 'OPEN' }).catch(() => {});
+                            }}
+                            title="Reopen Ticket"
+                          >
+                            <RefreshCw className="h-4 w-4 mr-1" /> Reopen
+                          </Button>
+                        </>
                       )}
                     </div>
                   </TableCell>
@@ -329,12 +333,9 @@ export default function TicketsPage() {
                 msg.senderType === 'STAFF' ||
                 (msg.sender && msg.sender !== selectedTicket.userName);
               return (
-                <div
-                  key={idx}
-                  className={`flex flex-col ${isStaff ? 'items-end' : 'items-start'}`}
-                >
+                <div key={idx} className={`flex flex-col ${isStaff ? 'items-end' : 'items-start'}`}>
                   <div className="text-xs text-muted-foreground mb-1 font-medium">
-                    {isStaff ? 'CoBuddy Support' : (selectedTicket.userName || 'User')}
+                    {isStaff ? 'CoBuddy Support' : selectedTicket.userName || 'User'}
                   </div>
                   <div
                     className={`p-3 rounded-lg text-sm max-w-[80%] shadow-sm ${

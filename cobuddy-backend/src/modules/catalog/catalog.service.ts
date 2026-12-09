@@ -284,29 +284,34 @@ export class CatalogService {
     });
   }
   async launchStatus(id: string, status: string, user: AuthStaffPayload) {
-    return this.db.$transaction(
-      async (tx) => {
-        const launch = await tx.cityLaunch.findFirst({ where: { id, ...cityWhere(user) } });
-        if (!launch) throw new NotFoundException('City launch not found');
-        const checklist = launch.checklist as { completed: boolean }[];
-        if (
-          ['READY', 'LIVE'].includes(status) &&
-          (!checklist.length || checklist.some((t) => !t.completed))
-        )
-          throw new ConflictException('Complete the launch checklist first');
-        if (
-          status === 'LIVE' &&
-          !(await tx.venue.count({ where: { cityId: launch.cityId, active: true } }))
-        )
-          throw new ConflictException('At least one active venue is required');
-        await tx.city.update({ where: { id: launch.cityId }, data: { active: status === 'LIVE' } });
-        return tx.cityLaunch.update({ where: { id }, data: { status } });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    ).then((res) => {
-      this.masterData?.invalidateBundleCache();
-      return res;
-    });
+    return this.db
+      .$transaction(
+        async (tx) => {
+          const launch = await tx.cityLaunch.findFirst({ where: { id, ...cityWhere(user) } });
+          if (!launch) throw new NotFoundException('City launch not found');
+          const checklist = launch.checklist as { completed: boolean }[];
+          if (
+            ['READY', 'LIVE'].includes(status) &&
+            (!checklist.length || checklist.some((t) => !t.completed))
+          )
+            throw new ConflictException('Complete the launch checklist first');
+          if (
+            status === 'LIVE' &&
+            !(await tx.venue.count({ where: { cityId: launch.cityId, active: true } }))
+          )
+            throw new ConflictException('At least one active venue is required');
+          await tx.city.update({
+            where: { id: launch.cityId },
+            data: { active: status === 'LIVE' },
+          });
+          return tx.cityLaunch.update({ where: { id }, data: { status } });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      )
+      .then((res) => {
+        this.masterData?.invalidateBundleCache();
+        return res;
+      });
   }
   async checklist(id: string, taskId: string, completed: boolean, user: AuthStaffPayload) {
     return this.db.$transaction(

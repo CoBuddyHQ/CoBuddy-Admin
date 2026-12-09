@@ -58,9 +58,14 @@ export default function CompanionsPage() {
                       href={`/companions/${companion.id}`}
                       className="font-medium hover:underline text-primary block"
                     >
-                      {companion.name && companion.name !== 'Companion' ? companion.name : (companion.phone || 'Companion')}
+                      {companion.name && companion.name !== 'Companion'
+                        ? companion.name
+                        : companion.phone || 'Companion'}
                     </Link>
-                    <div className="text-xs text-muted-foreground truncate max-w-[170px]" title={companion.id}>
+                    <div
+                      className="text-xs text-muted-foreground truncate max-w-[170px]"
+                      title={companion.id}
+                    >
                       {companion.id}
                     </div>
                   </TableCell>

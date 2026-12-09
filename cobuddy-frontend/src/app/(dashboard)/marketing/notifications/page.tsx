@@ -49,7 +49,10 @@ export default function NotificationsPage() {
     isChangingPublication,
   } = useNotifications();
   const { notificationCategories, isLoading: isMasterDataLoading } = useWorkflowOptions();
-  const categories = notificationCategories && notificationCategories.length > 0 ? notificationCategories : FALLBACK_CATEGORIES;
+  const categories =
+    notificationCategories && notificationCategories.length > 0
+      ? notificationCategories
+      : FALLBACK_CATEGORIES;
   const [isOpen, setIsOpen] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<PushNotification | null>(null);
   const [formData, setFormData] = useState({
@@ -139,7 +142,7 @@ export default function NotificationsPage() {
         title="Push Notifications & Triggers"
         description="Compose announcements and track broadcast delivery."
         action={
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-muted-foreground">Filter by Category:</span>
               <Select
@@ -298,7 +301,25 @@ export default function NotificationsPage() {
         </TabsContent>
       </Tabs>
 
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          setIsOpen(open);
+          if (!open) {
+            setEditingAnnouncement(null);
+            setFormData({
+              title: '',
+              message: '',
+              category: '',
+              targetAudience: 'ALL',
+              targetCity: '',
+              status: 'DRAFT',
+              scheduledFor: '',
+              expiresAt: '',
+            });
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>

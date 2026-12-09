@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/table';
 import type { RankingWeights } from '@/modules/discovery/ranking-config/types';
 import { Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function DiscoveryRankingPage() {
   const { settings, isLoading: isUISettingsLoading, updateSettings, isUpdating } = useUIDiscovery();
@@ -81,7 +82,7 @@ export default function DiscoveryRankingPage() {
       'proximityBonusWeight',
     ].reduce((sum, key) => sum + Number(weightsFormData[key]), 0);
     if (Math.abs(sum - 100) > 0.0001) {
-      alert(`Weights must sum to 100%. Current sum: ${sum}%`);
+      toast.error(`Weights must sum to 100%. Current sum: ${sum}%`);
       return;
     }
     updateWeights(

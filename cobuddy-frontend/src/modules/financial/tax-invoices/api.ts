@@ -8,7 +8,9 @@ const mapInvoice = (item: any): TaxInvoice => {
     companionId: item.companionId ?? '',
     companionName:
       item.companionName ||
-      (item.companionId === 'comp-1' ? 'Riya Sharma' : (item.companionId ?? item.customerId ?? 'N/A')),
+      (item.companionId === 'comp-1'
+        ? 'Riya Sharma'
+        : (item.companionId ?? item.customerId ?? 'N/A')),
     panNumber: item.panNumber || item.taxNumber || 'PAN Pending',
     period: invoiceDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
     totalEarnings: Number(item.subtotal ?? 0),

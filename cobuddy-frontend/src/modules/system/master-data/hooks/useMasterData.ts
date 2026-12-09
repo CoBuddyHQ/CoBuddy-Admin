@@ -370,6 +370,91 @@ export const useMasterData = () => {
     addCancellationReason: addCancellationReasonMutation.mutate,
     addKYCDocumentType: addKYCDocumentTypeMutation.mutate,
 
+    updateCity: useMutation({
+      mutationFn: masterDataApi.updateCity,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['cities'] });
+        toast.success('City updated');
+      },
+    }).mutate,
+    updateInterest: useMutation({
+      mutationFn: masterDataApi.updateInterest,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['interests'] });
+        toast.success('Interest updated');
+      },
+    }).mutate,
+    updateTicketCategory: useMutation({
+      mutationFn: masterDataApi.updateTicketCategory,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['ticketCategories'] });
+        toast.success('Ticket Category updated');
+      },
+    }).mutate,
+    updateIncidentType: useMutation({
+      mutationFn: masterDataApi.updateIncidentType,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['incidentTypes'] });
+        toast.success('Incident Type updated');
+      },
+    }).mutate,
+    updateCommunicationStyle: useMutation({
+      mutationFn: masterDataApi.updateCommunicationStyle,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['communicationStyles'] });
+        toast.success('Communication Style updated');
+      },
+    }).mutate,
+    updateActivityPace: useMutation({
+      mutationFn: masterDataApi.updateActivityPace,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['activityPaces'] });
+        toast.success('Activity Pace updated');
+      },
+    }).mutate,
+    updateSessionDuration: useMutation({
+      mutationFn: masterDataApi.updateSessionDuration,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['sessionDurations'] });
+        toast.success('Session Duration updated');
+      },
+    }).mutate,
+    updateNotificationCategory: useMutation({
+      mutationFn: masterDataApi.updateNotificationCategory,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['notificationCategories'] });
+        toast.success('Notification Category updated');
+      },
+    }).mutate,
+    updateReviewTag: useMutation({
+      mutationFn: masterDataApi.updateReviewTag,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['reviewTags'] });
+        toast.success('Review Tag updated');
+      },
+    }).mutate,
+    updateDisputeReason: useMutation({
+      mutationFn: masterDataApi.updateDisputeReason,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['disputeReasons'] });
+        toast.success('Dispute Reason updated');
+      },
+    }).mutate,
+    updateCancellationReason: useMutation({
+      mutationFn: masterDataApi.updateCancellationReason,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['cancellationReasons'] });
+        toast.success('Cancellation Reason updated');
+      },
+    }).mutate,
+    updateKYCDocumentType: useMutation({
+      mutationFn: masterDataApi.updateKYCDocumentType,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['kycDocumentTypes'] });
+        toast.success('KYC Document Type updated');
+      },
+    }).mutate,
+
     addAreaToCity: addAreaToCityMutation.mutate,
     toggleArea: toggleAreaMutation.mutate,
 

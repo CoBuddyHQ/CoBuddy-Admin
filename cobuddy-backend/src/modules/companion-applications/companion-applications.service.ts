@@ -289,7 +289,10 @@ export class CompanionApplicationsService {
         if (companionRecord) {
           await tx.companion.update({
             where: { id: application.companionId },
-            data: { status: UserStatus.ACTIVE, verificationStatus: UserVerificationStatus.VERIFIED },
+            data: {
+              status: UserStatus.ACTIVE,
+              verificationStatus: UserVerificationStatus.VERIFIED,
+            },
           });
         }
       }
@@ -303,7 +306,10 @@ export class CompanionApplicationsService {
         if (companionRecord) {
           await tx.companion.update({
             where: { id: companionRecord.id },
-            data: { status: UserStatus.ACTIVE, verificationStatus: UserVerificationStatus.VERIFIED },
+            data: {
+              status: UserStatus.ACTIVE,
+              verificationStatus: UserVerificationStatus.VERIFIED,
+            },
           });
         } else {
           companionRecord = await tx.companion.create({
@@ -348,16 +354,21 @@ export class CompanionApplicationsService {
     const targetCompanionId = application.companionId || result.companion.id;
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
     if (targetCompanionId && internalSecret) {
-      const companionApiUrl = (process.env.COMPANION_API_URL || 'http://companion-backend:4001').replace(/\/+$/, '');
-      fetch(`${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(targetCompanionId)}/verification-decision`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Internal-Service-Key': internalSecret,
+      const companionApiUrl = (
+        process.env.COMPANION_API_URL || 'http://companion-backend:4001'
+      ).replace(/\/+$/, '');
+      fetch(
+        `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(targetCompanionId)}/verification-decision`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Internal-Service-Key': internalSecret,
+          },
+          body: JSON.stringify({ status: 'approved', reason: notes }),
+          signal: AbortSignal.timeout(5000),
         },
-        body: JSON.stringify({ status: 'approved', reason: notes }),
-        signal: AbortSignal.timeout(5000),
-      }).catch(() => {});
+      ).catch(() => {});
     }
 
     return {
@@ -387,16 +398,21 @@ export class CompanionApplicationsService {
     const targetCompanionId = application.companionId;
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
     if (targetCompanionId && internalSecret) {
-      const companionApiUrl = (process.env.COMPANION_API_URL || 'http://companion-backend:4001').replace(/\/+$/, '');
-      fetch(`${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(targetCompanionId)}/verification-decision`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Internal-Service-Key': internalSecret,
+      const companionApiUrl = (
+        process.env.COMPANION_API_URL || 'http://companion-backend:4001'
+      ).replace(/\/+$/, '');
+      fetch(
+        `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(targetCompanionId)}/verification-decision`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Internal-Service-Key': internalSecret,
+          },
+          body: JSON.stringify({ status: 'rejected', reason: dto.reason }),
+          signal: AbortSignal.timeout(5000),
         },
-        body: JSON.stringify({ status: 'rejected', reason: dto.reason }),
-        signal: AbortSignal.timeout(5000),
-      }).catch(() => {});
+      ).catch(() => {});
     }
 
     return { ...(await this.findOne(id, admin)), message: 'Application rejected' };

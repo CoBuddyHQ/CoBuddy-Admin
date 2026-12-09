@@ -4,7 +4,11 @@ import { Roles } from '@/common/decorators/auth.decorators';
 import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { FilterQueryDto } from '@/common/dto/pagination.dto';
 import { MasterDataService } from './master-data.service';
-import { CreateInterestDto, UpdateInterestMultiplierDto } from './dto/master-data.dto';
+import {
+  CreateInterestDto,
+  UpdateInterestDto,
+  UpdateInterestMultiplierDto,
+} from './dto/master-data.dto';
 
 @Controller('master-data/interests')
 @Roles(StaffRole.SUPER_ADMIN)
@@ -23,6 +27,19 @@ export class InterestsController {
     this.service.invalidateBundleCache();
     const record = await this.service.create('interest', dto);
     return { data: record, message: 'Interest created' };
+  }
+
+  @Patch(':id')
+  @AuditLog({
+    action: 'UPDATE_INTEREST',
+    module: 'masterData',
+    resourceType: 'Interest',
+    resourceIdParam: 'id',
+  })
+  async update(@Param('id') id: string, @Body() dto: UpdateInterestDto) {
+    this.service.invalidateBundleCache();
+    const record = await this.service.update('interest', id, dto);
+    return { data: record, message: 'Interest updated' };
   }
 
   @Patch(':id/toggle')

@@ -2,8 +2,18 @@ import { InternalSyncService } from './internal-sync.service';
 
 describe('authoritative booking synchronization', () => {
   it('does not reopen a completed booking after an old start event', async () => {
-    const prisma = { booking: { findUnique: jest.fn().mockResolvedValue({ id: 'booking', status: 'COMPLETED' }), update: jest.fn() } };
-    await expect(new InternalSyncService(prisma as any).syncBooking({ bookingId: 'booking', status: 'active' })).resolves.toMatchObject({ ignored: true, status: 'COMPLETED' });
+    const prisma = {
+      booking: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'booking', status: 'COMPLETED' }),
+        update: jest.fn(),
+      },
+    };
+    await expect(
+      new InternalSyncService(prisma as any).syncBooking({
+        bookingId: 'booking',
+        status: 'active',
+      }),
+    ).resolves.toMatchObject({ ignored: true, status: 'COMPLETED' });
     expect(prisma.booking.update).not.toHaveBeenCalled();
   });
   it('does not fabricate identities, city or payment state for an incomplete new booking', async () => {
@@ -13,7 +23,9 @@ describe('authoritative booking synchronization', () => {
       customer: { create: jest.fn() },
       companion: { create: jest.fn() },
     };
-    await expect(new InternalSyncService(prisma as any).syncBooking({ bookingId: 'new', status: 'pending' })).rejects.toThrow('mapping is required');
+    await expect(
+      new InternalSyncService(prisma as any).syncBooking({ bookingId: 'new', status: 'pending' }),
+    ).rejects.toThrow('mapping is required');
     expect(prisma.booking.upsert).not.toHaveBeenCalled();
     expect(prisma.city.create).not.toHaveBeenCalled();
     expect(prisma.customer.create).not.toHaveBeenCalled();
@@ -28,9 +40,20 @@ describe('authoritative booking synchronization', () => {
         upsert: jest.fn().mockResolvedValue(booking),
         update: jest.fn(),
       },
-      city: { findUnique: jest.fn().mockResolvedValue({ id: 'city-1', cityCode: 'BLR', name: { en: 'Bengaluru' }, active: true }) },
-      customer: { findUnique: jest.fn().mockResolvedValue({ id: 'customer-1', name: 'Customer One' }) },
-      companion: { findUnique: jest.fn().mockResolvedValue({ id: 'companion-1', name: 'Companion One' }) },
+      city: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'city-1',
+          cityCode: 'BLR',
+          name: { en: 'Bengaluru' },
+          active: true,
+        }),
+      },
+      customer: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'customer-1', name: 'Customer One' }),
+      },
+      companion: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'companion-1', name: 'Companion One' }),
+      },
       sessionAuditLog: { create: jest.fn().mockResolvedValue({}) },
       wallet: { upsert: jest.fn() },
       walletTransaction: { create: jest.fn() },
@@ -39,22 +62,24 @@ describe('authoritative booking synchronization', () => {
     };
     const service = new InternalSyncService(prisma as any);
 
-    await expect(service.syncBooking({
-      bookingId: 'booking-1',
-      customerId: 'customer-1',
-      companionId: 'companion-1',
-      cityId: 'city-1',
-      activityName: 'Coffee Meetup',
-      venueName: 'Cafe One',
-      startTime: '2026-11-01T10:00:00.000Z',
-      endTime: '2026-11-01T12:00:00.000Z',
-      durationMins: 120,
-      status: 'pending',
-      bookingAmount: 100,
-      platformFeeAmount: 20,
-      companionNetAmount: 80,
-      paymentStatus: 'pending',
-    })).resolves.toMatchObject({ success: true, bookingId: 'booking-1' });
+    await expect(
+      service.syncBooking({
+        bookingId: 'booking-1',
+        customerId: 'customer-1',
+        companionId: 'companion-1',
+        cityId: 'city-1',
+        activityName: 'Coffee Meetup',
+        venueName: 'Cafe One',
+        startTime: '2026-11-01T10:00:00.000Z',
+        endTime: '2026-11-01T12:00:00.000Z',
+        durationMins: 120,
+        status: 'pending',
+        bookingAmount: 100,
+        platformFeeAmount: 20,
+        companionNetAmount: 80,
+        paymentStatus: 'pending',
+      }),
+    ).resolves.toMatchObject({ success: true, bookingId: 'booking-1' });
 
     expect(prisma.booking.update).not.toHaveBeenCalled();
     expect(prisma.wallet.upsert).not.toHaveBeenCalled();
@@ -63,41 +88,53 @@ describe('authoritative booking synchronization', () => {
     expect(prisma.payout.create).not.toHaveBeenCalled();
   });
   it('rejects unknown source states instead of mapping them to pending', async () => {
-    await expect(new InternalSyncService({} as any).syncBooking({ bookingId: 'booking', status: 'unknown' })).rejects.toThrow('Unsupported source booking status');
+    await expect(
+      new InternalSyncService({} as any).syncBooking({ bookingId: 'booking', status: 'unknown' }),
+    ).rejects.toThrow('Unsupported source booking status');
   });
 });
 
 describe('authoritative review synchronization', () => {
   it('stores a real companion-authored review without inventing a customer record', async () => {
     const prisma = {
-      customer: { findUnique: jest.fn().mockResolvedValue({ id: 'customer-1' }), create: jest.fn() },
-      companion: { findUnique: jest.fn().mockResolvedValue({ id: 'companion-1' }), create: jest.fn() },
+      customer: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'customer-1' }),
+        create: jest.fn(),
+      },
+      companion: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'companion-1' }),
+        create: jest.fn(),
+      },
       review: { upsert: jest.fn().mockResolvedValue({ id: 'review-1' }) },
       city: { create: jest.fn(), findFirst: jest.fn() },
     };
     const service = new InternalSyncService(prisma as any);
 
-    await expect(service.syncReview({
-      bookingId: 'booking-1',
-      byCompanionId: 'companion-1',
-      toCustomerId: 'customer-1',
-      rating: 4,
-    })).resolves.toMatchObject({ success: true, reviewId: 'review-1' });
-
-    expect(prisma.review.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: {
-        bookingId_byCompanionId_toCustomerId: {
-          bookingId: 'booking-1',
-          byCompanionId: 'companion-1',
-          toCustomerId: 'customer-1',
-        },
-      },
-      create: expect.objectContaining({
-        byCustomerId: undefined,
+    await expect(
+      service.syncReview({
+        bookingId: 'booking-1',
         byCompanionId: 'companion-1',
         toCustomerId: 'customer-1',
+        rating: 4,
       }),
-    }));
+    ).resolves.toMatchObject({ success: true, reviewId: 'review-1' });
+
+    expect(prisma.review.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          bookingId_byCompanionId_toCustomerId: {
+            bookingId: 'booking-1',
+            byCompanionId: 'companion-1',
+            toCustomerId: 'customer-1',
+          },
+        },
+        create: expect.objectContaining({
+          byCustomerId: undefined,
+          byCompanionId: 'companion-1',
+          toCustomerId: 'customer-1',
+        }),
+      }),
+    );
     expect(prisma.customer.create).not.toHaveBeenCalled();
     expect(prisma.companion.create).not.toHaveBeenCalled();
     expect(prisma.city.create).not.toHaveBeenCalled();
@@ -112,20 +149,23 @@ describe('authoritative review synchronization', () => {
     };
     const service = new InternalSyncService(prisma as any);
 
-    await expect(service.syncReview({
-      bookingId: 'booking-1',
-      byCustomerId: 'customer-1',
-      toCompanionId: 'companion-1',
-      rating: 5,
-    })).rejects.toThrow('not synchronized to Admin yet');
+    await expect(
+      service.syncReview({
+        bookingId: 'booking-1',
+        byCustomerId: 'customer-1',
+        toCompanionId: 'companion-1',
+        rating: 5,
+      }),
+    ).rejects.toThrow('not synchronized to Admin yet');
     expect(prisma.review.upsert).not.toHaveBeenCalled();
     expect(prisma.city.create).not.toHaveBeenCalled();
   });
 
   it('rejects reviews without a single explicit author and recipient', async () => {
     const service = new InternalSyncService({} as any);
-    await expect(service.syncReview({ bookingId: 'booking-1', rating: 5 }))
-      .rejects.toThrow('exactly one author');
+    await expect(service.syncReview({ bookingId: 'booking-1', rating: 5 })).rejects.toThrow(
+      'exactly one author',
+    );
   });
 });
 
@@ -139,11 +179,13 @@ describe('authoritative onboarding synchronization', () => {
     };
     const service = new InternalSyncService(prisma as any);
 
-    await expect(service.syncVerificationCase({
-      applicantId: 'companion-1',
-      applicantType: 'COMPANION',
-      documentType: 'AADHAAR',
-    })).rejects.toThrow('Real document type, document URL, and selfie URL are required.');
+    await expect(
+      service.syncVerificationCase({
+        applicantId: 'companion-1',
+        applicantType: 'COMPANION',
+        documentType: 'AADHAAR',
+      }),
+    ).rejects.toThrow('Real document type, document URL, and selfie URL are required.');
 
     expect(prisma.city.findMany).not.toHaveBeenCalled();
     expect(prisma.companion.create).not.toHaveBeenCalled();
@@ -158,13 +200,15 @@ describe('authoritative onboarding synchronization', () => {
     };
     const service = new InternalSyncService(prisma as any);
 
-    await expect(service.syncCompanionApplication({
-      companionId: 'companion-1',
-      firstName: 'Test',
-      lastName: 'Companion',
-      phone: '+910000000001',
-      cityName: 'Missing City',
-    })).rejects.toThrow('No active Admin city matches the supplied city.');
+    await expect(
+      service.syncCompanionApplication({
+        companionId: 'companion-1',
+        firstName: 'Test',
+        lastName: 'Companion',
+        phone: '+910000000001',
+        cityName: 'Missing City',
+      }),
+    ).rejects.toThrow('No active Admin city matches the supplied city.');
 
     expect(prisma.city.create).not.toHaveBeenCalled();
     expect(prisma.companion.create).not.toHaveBeenCalled();
@@ -176,20 +220,24 @@ describe('authoritative report synchronization', () => {
   it('rejects placeholder target IDs and implicit user types', async () => {
     const service = new InternalSyncService({} as any);
 
-    await expect(service.syncUserReport({
-      reporterId: 'customer-1',
-      reporterType: 'CUSTOMER',
-      reportedUserId: 'unknown_companion',
-      reportedUserType: 'COMPANION',
-      categoryCode: 'SAFETY',
-      description: 'Test report',
-    } as any)).rejects.toThrow('real user IDs and explicit reporter and reported-user types');
-    await expect(service.syncUserReport({
-      reporterId: 'customer-1',
-      reportedUserId: 'companion-1',
-      categoryCode: 'SAFETY',
-      description: 'Test report',
-    } as any)).rejects.toThrow('real user IDs and explicit reporter and reported-user types');
+    await expect(
+      service.syncUserReport({
+        reporterId: 'customer-1',
+        reporterType: 'CUSTOMER',
+        reportedUserId: 'unknown_companion',
+        reportedUserType: 'COMPANION',
+        categoryCode: 'SAFETY',
+        description: 'Test report',
+      } as any),
+    ).rejects.toThrow('real user IDs and explicit reporter and reported-user types');
+    await expect(
+      service.syncUserReport({
+        reporterId: 'customer-1',
+        reportedUserId: 'companion-1',
+        categoryCode: 'SAFETY',
+        description: 'Test report',
+      } as any),
+    ).rejects.toThrow('real user IDs and explicit reporter and reported-user types');
   });
 });
 
@@ -204,18 +252,22 @@ describe('dispute and SOS resolution synchronization', () => {
       disputeReason: { findFirst: jest.fn().mockResolvedValue({ id: 'reason-1', code: 'other' }) },
       bookingDispute: { upsert: jest.fn().mockResolvedValue({ id: 'dispute-1' }) },
       sOSAlert: {
-        upsert: jest.fn().mockResolvedValue({ id: 'sos-1', alertRef: 'SOS-CUST-1', bookingId: 'booking-1' }),
+        upsert: jest
+          .fn()
+          .mockResolvedValue({ id: 'sos-1', alertRef: 'SOS-CUST-1', bookingId: 'booking-1' }),
         count: jest.fn().mockResolvedValue(0),
       },
     };
     const service = new InternalSyncService(prisma);
 
-    await expect(service.syncDispute({
-      bookingId: 'booking-1',
-      raisedBy: 'CUSTOMER',
-      reason: 'other',
-      description: 'Customer dispute details',
-    })).resolves.toMatchObject({ success: true, disputeId: 'dispute-1', bookingId: 'booking-1' });
+    await expect(
+      service.syncDispute({
+        bookingId: 'booking-1',
+        raisedBy: 'CUSTOMER',
+        reason: 'other',
+        description: 'Customer dispute details',
+      }),
+    ).resolves.toMatchObject({ success: true, disputeId: 'dispute-1', bookingId: 'booking-1' });
     expect(prisma.bookingDispute.upsert).toHaveBeenCalledTimes(1);
 
     await service.syncSosAlert({

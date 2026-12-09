@@ -4,7 +4,7 @@ import { Roles } from '@/common/decorators/auth.decorators';
 import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { FilterQueryDto } from '@/common/dto/pagination.dto';
 import { MasterDataService } from './master-data.service';
-import { CreateActivityPaceDto } from './dto/master-data.dto';
+import { CreateActivityPaceDto, UpdateCodeLabelDto } from './dto/master-data.dto';
 
 @Controller('master-data/activity-paces')
 @Roles(StaffRole.SUPER_ADMIN)
@@ -27,6 +27,19 @@ export class ActivityPacesController {
     this.service.invalidateBundleCache();
     const record = await this.service.create('activityPaceOption', dto);
     return { data: record, message: 'Activity pace created' };
+  }
+
+  @Patch(':id')
+  @AuditLog({
+    action: 'UPDATE_ACTIVITY_PACE',
+    module: 'masterData',
+    resourceType: 'ActivityPaceOption',
+    resourceIdParam: 'id',
+  })
+  async update(@Param('id') id: string, @Body() dto: UpdateCodeLabelDto) {
+    this.service.invalidateBundleCache();
+    const record = await this.service.update('activityPaceOption', id, dto);
+    return { data: record, message: 'Activity pace updated' };
   }
 
   @Patch(':id/toggle')

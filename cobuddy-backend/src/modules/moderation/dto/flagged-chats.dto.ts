@@ -19,12 +19,6 @@ export class DecideFlaggedChatDto {
     'ESCALATE',
   ])
   action:
-    | 'TAKE_NO_ACTION'
-    | 'WARN_BOTH'
-    | 'WARN_SENDER'
-    | 'BAN_SENDER'
-    | 'DISMISS'
-    | 'WARN'
-    | 'ESCALATE';
+    'TAKE_NO_ACTION' | 'WARN_BOTH' | 'WARN_SENDER' | 'BAN_SENDER' | 'DISMISS' | 'WARN' | 'ESCALATE';
   @IsOptional() @IsString() note?: string;
 }

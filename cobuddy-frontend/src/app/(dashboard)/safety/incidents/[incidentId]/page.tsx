@@ -42,7 +42,9 @@ export default function IncidentDetailPage() {
 
   const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
-    updateStatus({ status: newStatus, note, author: user?.name || 'System' });
+    const trimmedNote = note.trim();
+    if (!trimmedNote) return;
+    updateStatus({ status: newStatus, note: trimmedNote, author: user?.name || 'System' });
     setIsNoteOpen(false);
     setNote('');
   };
@@ -63,7 +65,7 @@ export default function IncidentDetailPage() {
           description={`Type: ${incidentTypes.find((t) => t.code === detail.type) ? getLocalizedText(incidentTypes.find((t) => t.code === detail.type)!.label, 'en') : detail.type}`}
           action={
             detail.status !== 'CLOSED' ? (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {detail.status !== 'INVESTIGATING' && (
                   <Button variant="outline" onClick={() => openNoteDialog('INVESTIGATING')}>
                     Mark Investigating
@@ -213,7 +215,7 @@ export default function IncidentDetailPage() {
               </Button>
               <Button
                 type="submit"
-                disabled={isUpdating}
+                disabled={isUpdating || !note.trim()}
                 variant={newStatus === 'ESCALATED_LEGAL' ? 'destructive' : 'default'}
               >
                 Save & Update

@@ -83,13 +83,16 @@ export class CompanionsService {
     });
 
     const isBanned = dto.status === 'SUSPENDED' || dto.status === 'BANNED';
-    const companionApiUrl = (process.env.COMPANION_API_URL || 'http://companion-backend:4001').replace(/\/+$/, '');
+    const companionApiUrl = (
+      process.env.COMPANION_API_URL || 'http://companion-backend:4001'
+    ).replace(/\/+$/, '');
     try {
       await fetch(`${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(id)}/ban`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Internal-Service-Key': process.env.INTERNAL_SERVICE_SECRET || 'local-audit-placeholder-not-a-secret-20261018',
+          'X-Internal-Service-Key':
+            process.env.INTERNAL_SERVICE_SECRET || 'local-audit-placeholder-not-a-secret-20261018',
         },
         body: JSON.stringify({
           isBanned,
@@ -97,7 +100,9 @@ export class CompanionsService {
           phone: companion.phone,
         }),
       });
-      this.logger.log(`Synced companion ${id} ban status (isBanned: ${isBanned}) to companion-backend`);
+      this.logger.log(
+        `Synced companion ${id} ban status (isBanned: ${isBanned}) to companion-backend`,
+      );
     } catch (e: any) {
       this.logger.warn(`Failed to dispatch S2S companion ban update: ${e?.message}`);
     }

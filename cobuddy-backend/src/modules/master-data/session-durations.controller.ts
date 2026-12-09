@@ -4,7 +4,7 @@ import { Roles } from '@/common/decorators/auth.decorators';
 import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { FilterQueryDto } from '@/common/dto/pagination.dto';
 import { MasterDataService } from './master-data.service';
-import { CreateSessionDurationDto } from './dto/master-data.dto';
+import { CreateSessionDurationDto, UpdateSessionDurationDto } from './dto/master-data.dto';
 
 @Controller('master-data/session-durations')
 @Roles(StaffRole.SUPER_ADMIN)
@@ -27,6 +27,19 @@ export class SessionDurationsController {
     this.service.invalidateBundleCache();
     const record = await this.service.create('sessionDurationOption', dto);
     return { data: record, message: 'Session duration created' };
+  }
+
+  @Patch(':id')
+  @AuditLog({
+    action: 'UPDATE_SESSION_DURATION',
+    module: 'masterData',
+    resourceType: 'SessionDurationOption',
+    resourceIdParam: 'id',
+  })
+  async update(@Param('id') id: string, @Body() dto: UpdateSessionDurationDto) {
+    this.service.invalidateBundleCache();
+    const record = await this.service.update('sessionDurationOption', id, dto);
+    return { data: record, message: 'Session duration updated' };
   }
 
   @Patch(':id/toggle')

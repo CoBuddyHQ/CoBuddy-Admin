@@ -37,6 +37,9 @@ check();
 '
 
 echo "[2/3] Applying Prisma database migrations..."
+if [ -z "${DIRECT_URL:-}" ] && [ -n "${DATABASE_URL:-}" ]; then
+  export DIRECT_URL="$DATABASE_URL"
+fi
 npx prisma migrate deploy
 
 PORT_NUM="${PORT:-4000}"

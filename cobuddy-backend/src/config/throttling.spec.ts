@@ -25,8 +25,8 @@ describe('rate limiting configuration', () => {
         'redis://localhost:6379/0',
         expect.objectContaining({
           keyPrefix: 'admin:throttle:',
-          connectTimeout: 5_000,
-          commandTimeout: 3_000,
+          connectTimeout: 8_000,
+          commandTimeout: 5_000,
           maxRetriesPerRequest: 1,
           retryStrategy: expect.any(Function),
         }),

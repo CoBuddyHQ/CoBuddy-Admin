@@ -16,8 +16,8 @@ export function createThrottleOptions(config: ConfigService): ThrottlerModuleOpt
     if (isRedisClusterUrl(redisUrl)) {
       const cluster = createRedisClient(redisUrl, {
         keyPrefix: 'admin:throttle:',
-        connectTimeout: 5_000,
-        commandTimeout: 3_000,
+        connectTimeout: 8_000,
+        commandTimeout: 5_000,
         maxRetriesPerRequest: 1,
         isCluster: true,
       });
@@ -35,8 +35,8 @@ export function createThrottleOptions(config: ConfigService): ThrottlerModuleOpt
       redisUrl,
       buildRedisConnectionOptions(redisUrl, {
         keyPrefix: 'admin:throttle:',
-        connectTimeout: 5_000,
-        commandTimeout: 3_000,
+        connectTimeout: 8_000,
+        commandTimeout: 5_000,
         maxRetriesPerRequest: 1,
       }),
     );

@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '@/common/decorators/auth.decorators';
 import { closeRedisClient, createRedisClient, ManagedRedisClient } from '@/config/redis';
 import { PrismaService } from '@/prisma/prisma.module';
@@ -20,8 +21,8 @@ export class RootController implements OnModuleDestroy {
   ) {
     this.redis = createRedisClient(config.getOrThrow<string>('REDIS_URL'), {
       keyPrefix: 'admin:health:',
-      connectTimeout: 3_000,
-      commandTimeout: 3_000,
+      connectTimeout: 8_000,
+      commandTimeout: 5_000,
       maxRetriesPerRequest: 1,
       lazyConnect: true,
       logger: this.logger,
@@ -40,12 +41,14 @@ export class RootController implements OnModuleDestroy {
 
   @Get('health')
   @Public()
+  @SkipThrottle()
   async health() {
     return this.checkReadiness();
   }
 
   @Get('health/ready')
   @Public()
+  @SkipThrottle()
   async readiness() {
     return this.checkReadiness();
   }

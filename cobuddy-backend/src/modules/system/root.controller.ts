@@ -1,28 +1,35 @@
-import { Controller, Get, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Logger,
+  OnModuleDestroy,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import Redis from 'ioredis';
 import { Public } from '@/common/decorators/auth.decorators';
+import { closeRedisClient, createRedisClient, ManagedRedisClient } from '@/config/redis';
 import { PrismaService } from '@/prisma/prisma.module';
 
 @Controller()
 export class RootController implements OnModuleDestroy {
-  private readonly redis: Redis;
+  private readonly logger = new Logger(RootController.name);
+  private readonly redis: ManagedRedisClient;
   constructor(
     private prisma: PrismaService,
     config: ConfigService,
   ) {
-    this.redis = new Redis(config.getOrThrow<string>('REDIS_URL'), {
-      lazyConnect: true,
-      connectTimeout: 2000,
-      commandTimeout: 2000,
+    this.redis = createRedisClient(config.getOrThrow<string>('REDIS_URL'), {
+      keyPrefix: 'admin:health:',
+      connectTimeout: 3_000,
+      commandTimeout: 3_000,
       maxRetriesPerRequest: 1,
-      retryStrategy: () => null,
+      lazyConnect: true,
+      logger: this.logger,
     });
-    this.redis.on('error', () => undefined);
   }
 
-  onModuleDestroy() {
-    this.redis.disconnect();
+  async onModuleDestroy() {
+    await closeRedisClient(this.redis);
   }
 
   @Get()
@@ -34,6 +41,16 @@ export class RootController implements OnModuleDestroy {
   @Get('health')
   @Public()
   async health() {
+    return this.checkReadiness();
+  }
+
+  @Get('health/ready')
+  @Public()
+  async readiness() {
+    return this.checkReadiness();
+  }
+
+  private async checkReadiness() {
     const [database, cache] = await Promise.allSettled([
       this.prisma.$queryRaw`SELECT 1`,
       this.redis.ping(),

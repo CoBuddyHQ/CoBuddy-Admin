@@ -1300,8 +1300,7 @@ export class InternalSyncService {
       return { success: true, customerId: updated.id };
     }
 
-    const fallbackCity =
-      city || (await this.prisma.city.findFirst({ where: { active: true } }));
+    const fallbackCity = city || (await this.prisma.city.findFirst({ where: { active: true } }));
     if (!fallbackCity) {
       this.logger.warn('[Admin S2S Sync] Customer sync skipped: no active city in Admin DB.');
       return { success: false, message: 'No active city configured in Admin DB' };

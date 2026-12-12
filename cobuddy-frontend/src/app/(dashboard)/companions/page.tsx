@@ -36,18 +36,18 @@ export default function CompanionsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table className="min-w-[1000px]">
+          <Table className="w-full">
             <TableHeader>
               <TableRow>
-                <TableHead className="min-w-[180px]">Companion</TableHead>
-                <TableHead className="min-w-[150px]">Contact</TableHead>
-                <TableHead className="min-w-[120px]">Joined</TableHead>
-                <TableHead className="min-w-[110px]">Verification</TableHead>
-                <TableHead className="min-w-[120px]">Trust Score</TableHead>
-                <TableHead className="min-w-[80px]">Sessions</TableHead>
-                <TableHead className="min-w-[90px]">Earnings</TableHead>
-                <TableHead className="min-w-[100px]">Status</TableHead>
-                <TableHead className="min-w-[120px] text-right">Actions</TableHead>
+                <TableHead className="min-w-[160px]">Companion</TableHead>
+                <TableHead className="min-w-[140px]">Contact</TableHead>
+                <TableHead className="min-w-[100px]">Joined</TableHead>
+                <TableHead className="min-w-[100px]">Verification</TableHead>
+                <TableHead className="min-w-[110px]">Trust Score</TableHead>
+                <TableHead className="min-w-[70px]">Sessions</TableHead>
+                <TableHead className="min-w-[80px]">Earnings</TableHead>
+                <TableHead className="min-w-[90px]">Status</TableHead>
+                <TableHead className="min-w-[110px] text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -73,7 +73,11 @@ export default function CompanionsPage() {
                     <div className="text-sm">{companion.email}</div>
                     <div className="text-xs text-muted-foreground">{companion.phone}</div>
                   </TableCell>
-                  <TableCell>{companion.joinDate}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {companion.joinDate && !Number.isNaN(Date.parse(companion.joinDate))
+                      ? new Date(companion.joinDate).toLocaleDateString('en-IN')
+                      : companion.joinDate || '—'}
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant={

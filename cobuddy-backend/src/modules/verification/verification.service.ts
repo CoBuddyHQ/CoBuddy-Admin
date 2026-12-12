@@ -203,7 +203,7 @@ export class VerificationService {
               status: dto.decision === VerificationStatus.APPROVED ? 'approved' : 'rejected',
               reason: dto.reason || dto.notes,
             }),
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(12000),
           },
         ).catch(() => {});
       }
@@ -228,7 +228,7 @@ export class VerificationService {
               status: dto.decision === VerificationStatus.APPROVED ? 'approved' : 'rejected',
               reason: dto.reason || dto.notes,
             }),
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(12000),
           },
         ).catch(() => {});
       }

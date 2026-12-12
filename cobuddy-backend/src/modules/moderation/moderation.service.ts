@@ -270,7 +270,7 @@ export class ModerationService {
               'X-Internal-Service-Key': internalSecret,
             },
             body: JSON.stringify({ isBanned: true, reason: dto.reason }),
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(12000),
           },
         ).catch(() => {});
       }
@@ -292,7 +292,7 @@ export class ModerationService {
               'X-Internal-Service-Key': internalSecret,
             },
             body: JSON.stringify({ isBanned: true, reason: dto.reason }),
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(12000),
           },
         ).catch(() => {});
       }
@@ -413,7 +413,7 @@ export class ModerationService {
               'X-Internal-Service-Key': internalSecret,
             },
             body: JSON.stringify({ isBanned: true, reason: dto.reason }),
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(12000),
           },
         ).catch(() => {});
       }
@@ -434,7 +434,7 @@ export class ModerationService {
               'X-Internal-Service-Key': internalSecret,
             },
             body: JSON.stringify({ isBanned: true, reason: dto.reason }),
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(12000),
           },
         ).catch(() => {});
       }
@@ -473,7 +473,7 @@ export class ModerationService {
               'X-Internal-Service-Key': internalSecret,
             },
             body: JSON.stringify({ isBanned: false, reason: dto.reason }),
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(12000),
           },
         ).catch(() => {});
       }
@@ -494,7 +494,7 @@ export class ModerationService {
               'X-Internal-Service-Key': internalSecret,
             },
             body: JSON.stringify({ isBanned: false, reason: dto.reason }),
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(12000),
           },
         ).catch(() => {});
       }
@@ -538,7 +538,7 @@ export class ModerationService {
           headers: {
             'X-Internal-Service-Key': internalSecret,
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(12000),
         },
       );
 
@@ -592,7 +592,7 @@ export class ModerationService {
           headers: {
             'X-Internal-Service-Key': internalSecret,
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(12000),
         },
       );
 
@@ -660,7 +660,7 @@ export class ModerationService {
             staffId: user?.sub || 'system',
             staffName: user?.name || 'Admin Moderator',
           }),
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(12000),
         },
       );
 

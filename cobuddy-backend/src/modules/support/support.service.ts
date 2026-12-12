@@ -189,7 +189,7 @@ export class SupportService {
           status,
           resolutionNote: note ?? null,
         }),
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(12000),
       }).catch((err) => {
         console.warn(`[Admin Support] Outbound status forward failed: ${err.message}`);
       });
@@ -233,7 +233,7 @@ export class SupportService {
             senderType: 'agent',
             senderName: user.name || 'CoBuddy Support',
           }),
-          signal: AbortSignal.timeout(4000),
+          signal: AbortSignal.timeout(12000),
         }).catch((err) => {
           // Non-blocking log
           console.warn(`[Admin Support] Outbound reply forward failed: ${err.message}`);

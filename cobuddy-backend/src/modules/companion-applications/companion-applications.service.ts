@@ -366,7 +366,7 @@ export class CompanionApplicationsService {
             'X-Internal-Service-Key': internalSecret,
           },
           body: JSON.stringify({ status: 'approved', reason: notes }),
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(12000),
         },
       ).catch(() => {});
     }
@@ -410,7 +410,7 @@ export class CompanionApplicationsService {
             'X-Internal-Service-Key': internalSecret,
           },
           body: JSON.stringify({ status: 'rejected', reason: dto.reason }),
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(12000),
         },
       ).catch(() => {});
     }

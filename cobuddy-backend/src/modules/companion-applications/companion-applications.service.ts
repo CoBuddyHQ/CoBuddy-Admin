@@ -100,7 +100,7 @@ export class CompanionApplicationsService {
         id,
         applicationStatus: application.applicationStatus,
         reviewedByStaffId: application.reviewedByStaffId,
-        companionId: null,
+        companionId: application.companionId,
       },
       data: {
         applicationStatus:
@@ -179,7 +179,7 @@ export class CompanionApplicationsService {
         id,
         applicationStatus: application.applicationStatus,
         reviewedByStaffId: application.reviewedByStaffId,
-        companionId: null,
+        companionId: application.companionId,
       },
       data: {
         applicationStatus: dto.status,
@@ -240,7 +240,7 @@ export class CompanionApplicationsService {
         id,
         applicationStatus: application.applicationStatus,
         reviewedByStaffId: application.reviewedByStaffId,
-        companionId: null,
+        companionId: application.companionId,
         updatedAt: application.updatedAt,
       },
       data: {

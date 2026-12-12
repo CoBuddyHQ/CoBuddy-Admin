@@ -102,4 +102,12 @@ export class InternalSyncController {
   async syncDispute(@Body() dto: SyncDisputeDto) {
     return this.service.syncDispute(dto);
   }
+
+  @Post('customers/sync')
+  @Public()
+  @UseGuards(InternalServiceGuard)
+  @HttpCode(HttpStatus.OK)
+  async syncCustomer(@Body() dto: any) {
+    return this.service.syncCustomer(dto);
+  }
 }

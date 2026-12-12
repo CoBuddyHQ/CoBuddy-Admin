@@ -73,6 +73,21 @@ describe('Companion application assignment', () => {
     };
     return { db, service: new CompanionApplicationsService(db) };
   };
+  it('claims linked mobile companion applications cleanly and updates reviewer', async () => {
+    const { db, service } = make({ companionId: 'companion-linked-1' });
+    const result = await service.assignSelf('application', admin);
+    expect(result.data.applicationStatus).toBe('SCREENING');
+    expect(db.companionApplication.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          reviewedByStaffId: null,
+          companionId: 'companion-linked-1',
+          applicationStatus: 'PENDING',
+        }),
+      }),
+    );
+  });
+
   it('claims legacy pending records with the authenticated identity and returns resolved labels', async () => {
     const { db, service } = make();
     const result = await service.assignSelf('application', admin);

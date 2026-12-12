@@ -1256,4 +1256,70 @@ export class InternalSyncService {
     );
     return { success: true, disputeId: dispute.id, bookingId: booking.id };
   }
+
+  async syncCustomer(dto: {
+    id: string;
+    name?: string;
+    phone?: string;
+    email?: string;
+    city?: string;
+    gender?: string;
+    kycStatus?: string;
+    accountStatus?: string;
+  }) {
+    if (!dto?.id || !dto?.phone?.trim()) {
+      throw new BadRequestException('Customer id and phone are required for Admin sync.');
+    }
+
+    const city = await this.resolveActiveCity(undefined, dto.city, false);
+    const existing = await this.prisma.customer.findUnique({ where: { id: dto.id } });
+
+    const normalizedGender = ['MALE', 'FEMALE', 'NON_BINARY', 'OTHER'].includes(
+      (dto.gender || '').toUpperCase(),
+    )
+      ? (dto.gender || '').toUpperCase()
+      : 'UNSPECIFIED';
+    const verificationStatus =
+      dto.kycStatus === 'verified'
+        ? UserVerificationStatus.VERIFIED
+        : dto.kycStatus === 'rejected'
+          ? UserVerificationStatus.REJECTED
+          : UserVerificationStatus.PENDING;
+
+    if (existing) {
+      const updated = await this.prisma.customer.update({
+        where: { id: existing.id },
+        data: {
+          name: dto.name?.trim() || existing.name,
+          phone: dto.phone.trim(),
+          ...(dto.email?.trim() ? { email: dto.email.trim() } : {}),
+          ...(city ? { cityId: city.id } : {}),
+          verificationStatus,
+        },
+      });
+      return { success: true, customerId: updated.id };
+    }
+
+    const fallbackCity =
+      city || (await this.prisma.city.findFirst({ where: { active: true } }));
+    if (!fallbackCity) {
+      this.logger.warn('[Admin S2S Sync] Customer sync skipped: no active city in Admin DB.');
+      return { success: false, message: 'No active city configured in Admin DB' };
+    }
+
+    const created = await this.prisma.customer.create({
+      data: {
+        id: dto.id,
+        name: dto.name?.trim() || 'CoBuddy Member',
+        phone: dto.phone.trim(),
+        ...(dto.email?.trim() ? { email: dto.email.trim() } : {}),
+        passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
+        status: 'ACTIVE',
+        verificationStatus,
+        gender: normalizedGender,
+        cityId: fallbackCity.id,
+      },
+    });
+    return { success: true, customerId: created.id };
+  }
 }

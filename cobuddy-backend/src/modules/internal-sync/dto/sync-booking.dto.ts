@@ -96,4 +96,56 @@ export class SyncBookingDto {
   @IsString()
   @IsOptional()
   cancelReason?: string;
+
+  @IsString()
+  @IsOptional()
+  sessionId?: string;
+
+  @IsString()
+  @IsOptional()
+  customerSessionId?: string;
+
+  @IsString()
+  @IsOptional()
+  companionSessionId?: string;
+
+  @IsString()
+  @IsOptional()
+  actualStartTime?: string;
+
+  @IsString()
+  @IsOptional()
+  actualEndTime?: string;
+
+  @IsString()
+  @IsOptional()
+  startedAt?: string;
+
+  @IsString()
+  @IsOptional()
+  endedAt?: string;
+
+  @IsString()
+  @IsOptional()
+  eventTimestamp?: string;
+
+  @IsString()
+  @IsOptional()
+  eventId?: string;
+
+  @IsString()
+  @IsOptional()
+  actorType?: string;
+
+  @IsString()
+  @IsOptional()
+  actorId?: string;
+
+  @IsString()
+  @IsOptional()
+  endedByActorType?: string;
+
+  @IsString()
+  @IsOptional()
+  endedByActorId?: string;
 }

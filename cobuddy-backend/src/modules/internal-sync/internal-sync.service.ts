@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   BookingStatus,
@@ -23,20 +24,40 @@ import { SyncCompanionApplicationDto } from './dto/sync-companion-application.dt
 import { SyncUserReportDto } from './dto/sync-user-report.dto';
 import { SyncTicketDto, SyncTicketMessageDto } from './dto/sync-ticket.dto';
 import { SyncLegalConsentDto } from './dto/sync-legal-consent.dto';
-import {
-  StopSessionLocationDto,
-  SyncSessionLocationDto,
-} from './dto/sync-session-location.dto';
+import { StopSessionLocationDto, SyncSessionLocationDto } from './dto/sync-session-location.dto';
 import { randomUUID } from 'crypto';
+import { SessionsRealtimeService } from './sessions-realtime.service';
 
 // Internal S2S mirrors cannot authenticate; this is a non-credential sentinel.
 const S2S_MANAGED_NO_LOGIN_HASH = '!S2S_MANAGED_NO_LOGIN!';
+
+const TERMINAL_BOOKING_STATUSES: BookingStatus[] = [
+  BookingStatus.COMPLETED,
+  BookingStatus.CUSTOMER_CANCELLED,
+  BookingStatus.COMPANION_CANCELLED,
+  BookingStatus.COMPANION_EARLY_END,
+  BookingStatus.REJECTED_BY_COMPANION,
+  BookingStatus.NO_SHOW_CUSTOMER,
+  BookingStatus.NO_SHOW_COMPANION,
+  BookingStatus.ADMIN_CANCELLED,
+];
+
+const AUTHORIZED_SESSION_ACTORS = new Set(['CUSTOMER', 'COMPANION', 'ADMIN', 'SYSTEM']);
+
+function parseValidTimestamp(value?: string | null): Date | null {
+  if (!value || typeof value !== 'string') return null;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
+}
 
 @Injectable()
 export class InternalSyncService {
   private readonly logger = new Logger(InternalSyncService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly sessionsRealtime?: SessionsRealtimeService,
+  ) {}
 
   private cityLabel(value: unknown): string {
     if (typeof value === 'string') return value.trim();
@@ -82,10 +103,10 @@ export class InternalSyncService {
     if (['ACCEPTED', 'CONFIRMED', 'ARRIVING', 'UPCOMING'].includes(s)) {
       return BookingStatus.ARRIVING;
     }
-    if (['IN_PROGRESS', 'ACTIVE'].includes(s)) {
+    if (['IN_PROGRESS', 'ACTIVE', 'CHECKED_IN'].includes(s)) {
       return BookingStatus.IN_PROGRESS;
     }
-    if (['EXTENDED'].includes(s)) {
+    if (['EXTENDED', 'EXTENDING'].includes(s)) {
       return BookingStatus.EXTENDED;
     }
     if (['COMPLETED'].includes(s)) {
@@ -97,10 +118,16 @@ export class InternalSyncService {
     if (['COMPANION_CANCELLED'].includes(s)) {
       return BookingStatus.COMPANION_CANCELLED;
     }
+    if (['COMPANION_EARLY_END', 'ENDED_EARLY'].includes(s)) {
+      return BookingStatus.COMPANION_EARLY_END;
+    }
+    if (['ADMIN_CANCELLED'].includes(s)) {
+      return BookingStatus.ADMIN_CANCELLED;
+    }
     if (['REJECTED', 'REJECTED_BY_COMPANION', 'DECLINED'].includes(s)) {
       return BookingStatus.REJECTED_BY_COMPANION;
     }
-    if (['NO_SHOW_CUSTOMER'].includes(s)) {
+    if (['NO_SHOW_CUSTOMER', 'NO_SHOW'].includes(s)) {
       return BookingStatus.NO_SHOW_CUSTOMER;
     }
     if (['NO_SHOW_COMPANION'].includes(s)) {
@@ -112,10 +139,108 @@ export class InternalSyncService {
     throw new BadRequestException('Unsupported source booking status');
   }
 
+  private async refreshParticipantMirrorNames(
+    customerId?: string | null,
+    companionId?: string | null,
+    dto?: SyncBookingDto,
+  ) {
+    try {
+      if (customerId && dto?.customerName?.trim() && this.prisma.customer?.findUnique) {
+        const currentCustomer = await this.prisma.customer.findUnique({
+          where: { id: customerId },
+          select: { id: true, name: true },
+        });
+        if (currentCustomer && currentCustomer.name !== dto.customerName.trim()) {
+          await this.prisma.customer.update({
+            where: { id: customerId },
+            data: { name: dto.customerName.trim() },
+          });
+        }
+      }
+      if (companionId && dto?.companionName?.trim() && this.prisma.companion?.findUnique) {
+        const currentCompanion = await this.prisma.companion.findUnique({
+          where: { id: companionId },
+          select: { id: true, name: true },
+        });
+        if (currentCompanion && currentCompanion.name !== dto.companionName.trim()) {
+          await this.prisma.companion.update({
+            where: { id: companionId },
+            data: { name: dto.companionName.trim() },
+          });
+        }
+      }
+    } catch {
+      // Non-blocking mirror refresh
+    }
+  }
+
+  private buildAuthorizedAuditMetadata(dto: SyncBookingDto, mappedStatus: BookingStatus) {
+    const rawActorType = dto.actorType?.trim().toUpperCase() || null;
+    const rawEndedByActorType = dto.endedByActorType?.trim().toUpperCase() || null;
+    const verifiedEndedBy = TERMINAL_BOOKING_STATUSES.includes(mappedStatus)
+      ? rawEndedByActorType && AUTHORIZED_SESSION_ACTORS.has(rawEndedByActorType)
+        ? rawEndedByActorType
+        : rawActorType && AUTHORIZED_SESSION_ACTORS.has(rawActorType)
+          ? rawActorType
+          : null
+      : null;
+
+    const actorType =
+      verifiedEndedBy ||
+      (rawActorType && AUTHORIZED_SESSION_ACTORS.has(rawActorType)
+        ? rawActorType
+        : rawActorType || 'MOBILE_APP');
+    const actorId = (verifiedEndedBy ? dto.endedByActorId || dto.actorId : dto.actorId) || null;
+
+    const sessionId = dto.companionSessionId || dto.sessionId || dto.customerSessionId || null;
+    const actualStart =
+      parseValidTimestamp(dto.actualStartTime || dto.startedAt)?.toISOString() || null;
+    const actualEnd = parseValidTimestamp(dto.actualEndTime || dto.endedAt)?.toISOString() || null;
+    const eventTimestamp =
+      parseValidTimestamp(
+        dto.eventTimestamp ||
+          dto.endedAt ||
+          dto.actualEndTime ||
+          dto.startedAt ||
+          dto.actualStartTime,
+      )?.toISOString() || new Date().toISOString();
+
+    return {
+      actorType,
+      actorId,
+      verifiedEndedBy,
+      verifiedEndedById: verifiedEndedBy ? dto.endedByActorId || dto.actorId || null : null,
+      details: {
+        ...(dto.eventId ? { eventId: dto.eventId } : {}),
+        sourceStatus: dto.status,
+        adminStatus: mappedStatus,
+        ...(sessionId ? { sessionId } : {}),
+        ...(dto.customerSessionId ? { customerSessionId: dto.customerSessionId } : {}),
+        ...(dto.companionSessionId ? { companionSessionId: dto.companionSessionId } : {}),
+        ...(actualStart ? { actualStart } : {}),
+        ...(actualEnd ? { actualEnd } : {}),
+        ...(verifiedEndedBy ? { endedByActorType: verifiedEndedBy } : {}),
+        ...(verifiedEndedBy && (dto.endedByActorId || dto.actorId)
+          ? { endedByActorId: dto.endedByActorId || dto.actorId }
+          : {}),
+        ...(dto.cancelReason ? { cancelReason: dto.cancelReason } : {}),
+        eventTimestamp,
+        syncedAt: new Date().toISOString(),
+      },
+    };
+  }
+
   async syncBooking(dto: SyncBookingDto) {
     this.logger.log(`[Admin S2S Sync] Syncing booking ${dto.bookingId} with status ${dto.status}`);
 
     const mappedStatus = this.mapBookingStatus(dto.status);
+    const explicitEventDate = parseValidTimestamp(
+      dto.eventTimestamp ||
+        dto.endedAt ||
+        dto.actualEndTime ||
+        dto.startedAt ||
+        dto.actualStartTime,
+    );
 
     // Fast path: If booking already exists in Admin DB, update status and audit log directly
     const existingBooking = await this.prisma.booking.findUnique({
@@ -123,22 +248,61 @@ export class InternalSyncService {
     });
 
     if (existingBooking) {
-      if (
-        (existingBooking.status === mappedStatus &&
-          (!dto.paymentStatus || dto.paymentStatus === existingBooking.paymentStatus) &&
-          (!dto.cancelReason || dto.cancelReason === existingBooking.adminCancelNote)) ||
-        (existingBooking.status !== mappedStatus &&
-          [
-            'COMPLETED',
-            'CUSTOMER_CANCELLED',
-            'COMPANION_CANCELLED',
-            'REJECTED_BY_COMPANION',
-            'NO_SHOW_CUSTOMER',
-            'NO_SHOW_COMPANION',
-          ].includes(existingBooking.status)) ||
+      await this.refreshParticipantMirrorNames(
+        existingBooking.customerId,
+        existingBooking.companionId,
+        dto,
+      );
+
+      if (dto.eventId?.trim() && this.prisma.sessionAuditLog?.findMany) {
+        const recentLogs = await this.prisma.sessionAuditLog
+          .findMany({
+            where: { bookingId: existingBooking.id },
+            orderBy: { timestamp: 'desc' },
+            take: 10,
+          })
+          .catch(() => []);
+        if (
+          recentLogs.some(
+            (l: any) =>
+              l?.details &&
+              typeof l.details === 'object' &&
+              (l.details as any).eventId === dto.eventId!.trim(),
+          )
+        ) {
+          return {
+            success: true,
+            ignored: true,
+            duplicate: true,
+            bookingId: existingBooking.id,
+            status: existingBooking.status,
+          };
+        }
+      }
+
+      const existingIsTerminal = TERMINAL_BOOKING_STATUSES.includes(existingBooking.status);
+      const isForwardTerminal =
+        !existingIsTerminal && TERMINAL_BOOKING_STATUSES.includes(mappedStatus);
+      const isStatusRegression =
+        (existingIsTerminal && existingBooking.status !== mappedStatus) ||
         (['IN_PROGRESS', 'EXTENDED'].includes(existingBooking.status) &&
-          ['ARRIVING', 'PENDING_COMPANION_ACCEPT'].includes(mappedStatus))
-      ) {
+          ['ARRIVING', 'PENDING_COMPANION_ACCEPT'].includes(mappedStatus));
+      const isOlderDelayedEvent =
+        !isForwardTerminal &&
+        Boolean(explicitEventDate) &&
+        existingBooking.statusChangedAt instanceof Date &&
+        explicitEventDate!.getTime() < existingBooking.statusChangedAt.getTime() &&
+        existingBooking.status !== mappedStatus;
+
+      const auditMeta = this.buildAuthorizedAuditMetadata(dto, mappedStatus);
+      const hasSameStatusWithoutChanges =
+        existingBooking.status === mappedStatus &&
+        (!dto.paymentStatus || dto.paymentStatus === existingBooking.paymentStatus) &&
+        (!dto.cancelReason || dto.cancelReason === existingBooking.adminCancelNote) &&
+        !auditMeta.details.sessionId &&
+        !auditMeta.verifiedEndedBy;
+
+      if (hasSameStatusWithoutChanges || isStatusRegression || isOlderDelayedEvent) {
         return {
           success: true,
           ignored: true,
@@ -146,11 +310,20 @@ export class InternalSyncService {
           status: existingBooking.status,
         };
       }
+
+      const existingMs =
+        existingBooking.statusChangedAt instanceof Date
+          ? existingBooking.statusChangedAt.getTime()
+          : 0;
+      const nextChangedAt = explicitEventDate
+        ? new Date(Math.max(existingMs, explicitEventDate.getTime()))
+        : new Date();
+
       const updated = await this.prisma.booking.update({
         where: { id: dto.bookingId, status: existingBooking.status },
         data: {
           status: mappedStatus,
-          statusChangedAt: new Date(),
+          statusChangedAt: nextChangedAt,
           ...(dto.paymentStatus ? { paymentStatus: dto.paymentStatus } : {}),
           ...(dto.cancelReason ? { adminCancelNote: dto.cancelReason } : {}),
         },
@@ -161,34 +334,17 @@ export class InternalSyncService {
           data: {
             bookingId: updated.id,
             eventType: `S2S_SYNC_${mappedStatus}`,
-            actorId: existingBooking.customerId,
-            actorType: 'MOBILE_APP',
-            details: {
-              sourceStatus: dto.status,
-              adminStatus: mappedStatus,
-              syncedAt: new Date().toISOString(),
-            },
+            actorId: auditMeta.actorId,
+            actorType: auditMeta.actorType,
+            details: auditMeta.details,
           },
         });
-        if (
-          (
-            [
-              BookingStatus.COMPLETED,
-              BookingStatus.CUSTOMER_CANCELLED,
-              BookingStatus.COMPANION_CANCELLED,
-              BookingStatus.COMPANION_EARLY_END,
-              BookingStatus.REJECTED_BY_COMPANION,
-              BookingStatus.NO_SHOW_CUSTOMER,
-              BookingStatus.NO_SHOW_COMPANION,
-              BookingStatus.ADMIN_CANCELLED,
-            ] as BookingStatus[]
-          ).includes(mappedStatus)
-        ) {
+        if (TERMINAL_BOOKING_STATUSES.includes(mappedStatus)) {
           await this.prisma.sessionAuditLog.create({
             data: {
               bookingId: updated.id,
               eventType: 'LIVE_LOCATION_STOPPED',
-              actorId: existingBooking.customerId,
+              actorId: auditMeta.verifiedEndedById || null,
               actorType: 'SYSTEM',
               details: {
                 consentGranted: false,
@@ -201,6 +357,28 @@ export class InternalSyncService {
       } catch {
         // Non-blocking
       }
+
+      const realtimeUpdatedAt = new Date(
+        Math.max(
+          updated.statusChangedAt?.getTime?.() || 0,
+          updated.updatedAt?.getTime?.() || 0,
+          Date.now(),
+        ),
+      ).toISOString();
+
+      void this.sessionsRealtime?.publishSessionEvent({
+        eventId: dto.eventId,
+        type: TERMINAL_BOOKING_STATUSES.includes(mappedStatus)
+          ? 'session.ended'
+          : 'session.updated',
+        bookingId: updated.id,
+        sessionId: auditMeta.details.sessionId || null,
+        status: updated.status,
+        cityId: updated.cityId || existingBooking.cityId || null,
+        updatedAt: realtimeUpdatedAt,
+        actorType: auditMeta.verifiedEndedBy || auditMeta.actorType,
+        source: 's2s-sync',
+      });
 
       return {
         success: true,
@@ -317,11 +495,12 @@ export class InternalSyncService {
       city: dto.venueCity || this.cityLabel(city.name),
     };
 
+    const initialChangedAt = explicitEventDate || new Date();
     const booking = await this.prisma.booking.upsert({
       where: { id: dto.bookingId },
       update: {
         status: mappedStatus,
-        statusChangedAt: new Date(),
+        statusChangedAt: initialChangedAt,
         paymentStatus: dto.paymentStatus,
         adminCancelNote: dto.cancelReason,
         ...(companion ? { companionId: companion.id } : {}),
@@ -338,6 +517,7 @@ export class InternalSyncService {
         endTime,
         durationMins,
         status: mappedStatus,
+        statusChangedAt: initialChangedAt,
         bookingAmount: new Prisma.Decimal(dto.bookingAmount),
         platformFeeAmount: new Prisma.Decimal(dto.platformFeeAmount),
         companionNetAmount: new Prisma.Decimal(dto.companionNetAmount),
@@ -349,24 +529,46 @@ export class InternalSyncService {
     // Do not invent wallet charges, Razorpay transaction IDs, matched
     // reconciliation rows, escrow schedules, or payouts here.
 
+    const auditMeta = this.buildAuthorizedAuditMetadata(dto, mappedStatus);
+
     // 7. Record Session Audit Log
     try {
       await this.prisma.sessionAuditLog.create({
         data: {
           bookingId: booking.id,
           eventType: `S2S_SYNC_${mappedStatus}`,
-          actorId: customerId,
-          actorType: 'MOBILE_APP',
+          actorId: auditMeta.actorId,
+          actorType: auditMeta.actorType,
           details: {
-            sourceStatus: dto.status,
-            adminStatus: mappedStatus,
-            syncedAt: new Date().toISOString(),
+            ...auditMeta.details,
+            scheduledStart: startTime.toISOString(),
+            scheduledEnd: endTime.toISOString(),
           },
         },
       });
     } catch {
       // Non-blocking audit log
     }
+
+    const upsertRealtimeUpdatedAt = new Date(
+      Math.max(
+        booking.statusChangedAt?.getTime?.() || 0,
+        booking.updatedAt?.getTime?.() || 0,
+        Date.now(),
+      ),
+    ).toISOString();
+
+    void this.sessionsRealtime?.publishSessionEvent({
+      eventId: dto.eventId,
+      type: TERMINAL_BOOKING_STATUSES.includes(mappedStatus) ? 'session.ended' : 'session.created',
+      bookingId: booking.id,
+      sessionId: auditMeta.details.sessionId || null,
+      status: booking.status,
+      cityId: city.id,
+      updatedAt: upsertRealtimeUpdatedAt,
+      actorType: auditMeta.verifiedEndedBy || auditMeta.actorType,
+      source: 's2s-sync',
+    });
 
     return {
       success: true,
@@ -1361,6 +1563,55 @@ export class InternalSyncService {
     return { success: true, customerId: created.id };
   }
 
+  async syncCompanion(dto: {
+    id: string;
+    name?: string;
+    phone?: string;
+    city?: string;
+    accountStatus?: string;
+  }) {
+    if (!dto?.id) {
+      throw new BadRequestException('Companion id is required for Admin sync.');
+    }
+
+    const existing = await this.prisma.companion.findUnique({ where: { id: dto.id } });
+    const city = await this.resolveActiveCity(undefined, dto.city, false);
+
+    if (existing) {
+      const updated = await this.prisma.companion.update({
+        where: { id: existing.id },
+        data: {
+          ...(dto.name?.trim() ? { name: dto.name.trim() } : {}),
+          ...(dto.phone?.trim() ? { phone: dto.phone.trim() } : {}),
+          ...(city ? { cityId: city.id } : {}),
+        },
+      });
+      return { success: true, companionId: updated.id };
+    }
+
+    if (!dto.phone?.trim()) {
+      throw new BadRequestException('Companion phone is required to create an Admin mirror.');
+    }
+    const fallbackCity = city || (await this.prisma.city.findFirst({ where: { active: true } }));
+    if (!fallbackCity) {
+      return { success: false, message: 'No active city configured in Admin DB' };
+    }
+
+    const created = await this.prisma.companion.create({
+      data: {
+        id: dto.id,
+        name: dto.name?.trim() || 'Companion',
+        phone: dto.phone.trim(),
+        passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
+        gender: 'UNSPECIFIED',
+        status: 'ACTIVE',
+        verificationStatus: UserVerificationStatus.PENDING,
+        cityId: fallbackCity.id,
+      },
+    });
+    return { success: true, companionId: created.id };
+  }
+
   async syncLegalConsent(dto: SyncLegalConsentDto) {
     if (!dto?.userId?.trim()) {
       throw new BadRequestException('A valid userId is required for legal consent sync.');
@@ -1484,11 +1735,7 @@ export class InternalSyncService {
     if (userType === 'CUSTOMER' && booking.customerId !== userId) {
       throw new BadRequestException('Customer does not own this booking.');
     }
-    if (
-      userType === 'COMPANION' &&
-      booking.companionId &&
-      booking.companionId !== userId
-    ) {
+    if (userType === 'COMPANION' && booking.companionId && booking.companionId !== userId) {
       throw new BadRequestException('Companion does not own this booking.');
     }
   }
@@ -1525,12 +1772,14 @@ export class InternalSyncService {
 
     if (
       !(
-        [BookingStatus.ARRIVING, BookingStatus.IN_PROGRESS, BookingStatus.EXTENDED] as BookingStatus[]
+        [
+          BookingStatus.ARRIVING,
+          BookingStatus.IN_PROGRESS,
+          BookingStatus.EXTENDED,
+        ] as BookingStatus[]
       ).includes(booking.status)
     ) {
-      throw new ConflictException(
-        'Live location sharing is restricted to active bookings.',
-      );
+      throw new ConflictException('Live location sharing is restricted to active bookings.');
     }
 
     if (!dto.consentGranted) {

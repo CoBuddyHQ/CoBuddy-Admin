@@ -1,15 +1,25 @@
+import type { SessionSummary } from '@/modules/operations/active-sessions/types';
+
 export interface LiveSession {
   id: string;
-  bookingId: string;
-  companionId: string;
+  bookingRef: string;
+  sessionId: string | null;
   customerId: string;
-  companionName: string;
   customerName: string;
+  companionId: string;
+  companionName: string;
+  service: string;
+  venueName: string;
+  venueCity: string | null;
+  venueLocation?: { lat: number; lng: number } | null;
+  checkInStatus?: string | null;
+  status: string;
+  sosTriggered: boolean;
   startTime: string;
-  expectedEndTime: string;
-  status: 'ONGOING' | 'COMPLETED' | 'SOS_TRIGGERED';
-  venue: string;
-  timerStatus: 'ON_TRACK' | 'RUNNING_LATE' | 'OVERDUE';
-  venueLocation: { lat: number; lng: number } | null;
-  checkInStatus: 'CHECKED_IN' | 'NOT_YET' | 'MISSED' | null;
+  endTime: string;
+  actualStartTime: string | null;
+  lastUpdatedAt: string;
+  telemetryActive: boolean;
+  telemetryStatusLabel: string;
+  sessionSummary?: SessionSummary;
 }

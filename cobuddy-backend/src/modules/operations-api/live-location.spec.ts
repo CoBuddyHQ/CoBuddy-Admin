@@ -106,8 +106,22 @@ describe('Live session GPS ingestion & Admin live-map isolation', () => {
     const prisma: any = {
       booking: {
         findMany: jest.fn().mockResolvedValue([
-          { id: 'b-1', bookingRef: 'BK-1', status: BookingStatus.IN_PROGRESS, customer: { name: 'C1' }, companion: { name: 'P1' }, venue: null },
-          { id: 'b-2', bookingRef: 'BK-2', status: BookingStatus.IN_PROGRESS, customer: { name: 'C2' }, companion: { name: 'P2' }, venue: null },
+          {
+            id: 'b-1',
+            bookingRef: 'BK-1',
+            status: BookingStatus.IN_PROGRESS,
+            customer: { name: 'C1' },
+            companion: { name: 'P1' },
+            venue: null,
+          },
+          {
+            id: 'b-2',
+            bookingRef: 'BK-2',
+            status: BookingStatus.IN_PROGRESS,
+            customer: { name: 'C2' },
+            companion: { name: 'P2' },
+            venue: null,
+          },
         ]),
       },
       sessionAuditLog: {

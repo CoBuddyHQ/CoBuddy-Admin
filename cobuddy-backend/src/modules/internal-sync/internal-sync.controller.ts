@@ -20,10 +20,7 @@ import { SyncTicketDto, SyncTicketMessageDto } from './dto/sync-ticket.dto';
 import { SyncSosAlertDto } from './dto/sync-sos.dto';
 import { SyncDisputeDto } from './dto/sync-dispute.dto';
 import { SyncLegalConsentDto } from './dto/sync-legal-consent.dto';
-import {
-  StopSessionLocationDto,
-  SyncSessionLocationDto,
-} from './dto/sync-session-location.dto';
+import { StopSessionLocationDto, SyncSessionLocationDto } from './dto/sync-session-location.dto';
 
 @Controller('internal')
 export class InternalSyncController {
@@ -114,6 +111,14 @@ export class InternalSyncController {
   @HttpCode(HttpStatus.OK)
   async syncCustomer(@Body() dto: any) {
     return this.service.syncCustomer(dto);
+  }
+
+  @Post('companions/sync')
+  @Public()
+  @UseGuards(InternalServiceGuard)
+  @HttpCode(HttpStatus.OK)
+  async syncCompanion(@Body() dto: any) {
+    return this.service.syncCompanion(dto);
   }
 
   @Post('legal-consents/sync')

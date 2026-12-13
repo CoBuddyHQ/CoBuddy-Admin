@@ -1,16 +1,35 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Optional,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { BookingStatus } from '@prisma/client';
+import type { Request, Response } from 'express';
 import { AllowModule } from '@/common/decorators/auth.decorators';
 import { AuditLog } from '@/common/decorators/audit-log.decorator';
 import { AuthStaffPayload, CurrentUser } from '@/common/decorators/current-user.decorator';
 import { OperationsApiService } from './operations-api.service';
 import { MatchmakingConfigDto } from './dto/matchmaking-config.dto';
 import { OverrideDisputeRefundDto, UpdateDisputeStatusDto } from './dto/dispute.dto';
-import { requireGlobal } from '@/common/auth/city-scope';
+import { EndSessionDto } from './dto/session-action.dto';
+import { requireGlobal, scopedCities } from '@/common/auth/city-scope';
+import { SessionsRealtimeService } from '@/modules/internal-sync/sessions-realtime.service';
+import { STARTED_ACTIVE_STATUSES } from './session-view.util';
 
 @Controller()
 export class OperationsApiController {
-  constructor(private readonly service: OperationsApiService) {}
+  constructor(
+    private readonly service: OperationsApiService,
+    @Optional() private readonly sessionsRealtime?: SessionsRealtimeService,
+  ) {}
 
   @Get(['operations/matchmaking', 'operations/matchmaking/config'])
   @AllowModule('matchmaking')
@@ -36,10 +55,83 @@ export class OperationsApiController {
   @Get('operations/active-sessions')
   @AllowModule('ops.activeSessions')
   activeSessions(@CurrentUser() user: AuthStaffPayload) {
-    return this.service.listBookings(
-      [BookingStatus.ARRIVING, BookingStatus.IN_PROGRESS, BookingStatus.EXTENDED],
-      user,
-    );
+    // Paid/confirmed pre-start bookings (ARRIVING) are excluded until session start is confirmed.
+    return this.service.listBookings(STARTED_ACTIVE_STATUSES, user);
+  }
+
+  @Get('operations/sessions/stream')
+  @AllowModule('ops.activeSessions')
+  streamSessions(@CurrentUser() user: AuthStaffPayload, @Req() req: Request, @Res() res: Response) {
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const scopedCityIds = scopedCities(user);
+    const writeEvent = (eventName: string, data: unknown) => {
+      if (res.writableEnded || res.destroyed) return;
+      res.write(`event: ${eventName}\n`);
+      res.write(`data: ${JSON.stringify(data)}\n\n`);
+    };
+
+    writeEvent('connected', { connectedAt: new Date().toISOString() });
+
+    const unsubscribe = this.sessionsRealtime?.subscribe((event) => {
+      if (scopedCityIds && event.cityId && !scopedCityIds.includes(event.cityId)) {
+        return;
+      }
+      writeEvent('session.updated', event);
+    });
+
+    const heartbeat = setInterval(() => {
+      writeEvent('heartbeat', { ts: new Date().toISOString() });
+    }, 20_000);
+
+    const cleanup = () => {
+      clearInterval(heartbeat);
+      unsubscribe?.();
+      if (!res.writableEnded && !res.destroyed) {
+        res.end();
+      }
+    };
+
+    req.on('close', cleanup);
+    req.on('aborted', cleanup);
+  }
+
+  @Get('operations/sessions')
+  @AllowModule('ops.activeSessions')
+  listSessions(
+    @Query('view') view: string | undefined,
+    @Query('status') status: string | undefined,
+    @Query('q') q: string | undefined,
+    @CurrentUser() user: AuthStaffPayload,
+  ) {
+    return this.service.listSessions({ view, status, q }, user);
+  }
+
+  @Get('operations/sessions/:id')
+  @AllowModule('ops.activeSessions')
+  getSessionDetails(@Param('id') id: string, @CurrentUser() user: AuthStaffPayload) {
+    return this.service.getSessionDetails(id, user);
+  }
+
+  @Post('operations/sessions/:id/end')
+  @AllowModule('ops.activeSessions')
+  @AuditLog({
+    action: 'ADMIN_ENDED_SESSION',
+    module: 'ops.activeSessions',
+    resourceType: 'Booking',
+    resourceIdParam: 'id',
+  })
+  endSession(
+    @Param('id') id: string,
+    @Body() body: EndSessionDto,
+    @CurrentUser() user: AuthStaffPayload,
+  ) {
+    return this.service.endSessionByAdmin(id, body.reason, user);
   }
 
   @Get('operations/completed-bookings')

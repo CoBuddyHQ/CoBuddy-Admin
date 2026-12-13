@@ -28,16 +28,8 @@ export const liveMapApi = {
         Boolean(live?.consentGranted) &&
         isValidCoord(live?.latitude, live?.longitude);
 
-      const latitude = liveLocated
-        ? Number(live.latitude)
-        : venueLocated
-          ? Number(vLat)
-          : null;
-      const longitude = liveLocated
-        ? Number(live.longitude)
-        : venueLocated
-          ? Number(vLng)
-          : null;
+      const latitude = liveLocated ? Number(live.latitude) : venueLocated ? Number(vLat) : null;
+      const longitude = liveLocated ? Number(live.longitude) : venueLocated ? Number(vLng) : null;
 
       return {
         id: booking.id,

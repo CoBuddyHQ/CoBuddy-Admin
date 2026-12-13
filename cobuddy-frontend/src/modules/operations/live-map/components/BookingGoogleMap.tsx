@@ -82,8 +82,7 @@ export function BookingGoogleMap({
           lat: item.latitude,
           lng: item.longitude,
           tone: (hasLive && !item.liveLocation?.isStale ? 'success' : 'warning') as
-            | 'warning'
-            | 'success',
+            'warning' | 'success',
         };
       }),
     [located],

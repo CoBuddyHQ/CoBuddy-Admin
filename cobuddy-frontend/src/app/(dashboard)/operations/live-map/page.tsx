@@ -79,7 +79,9 @@ export default function LiveMapPage() {
                           : `GPS Live · ${item.liveLocation.actorType || 'DEVICE'}`}
                       </Badge>
                     ) : item.liveLocation && !item.liveLocation.active ? (
-                      <Badge variant="outline">GPS Stopped ({item.liveLocation.reason || 'revoked'})</Badge>
+                      <Badge variant="outline">
+                        GPS Stopped ({item.liveLocation.reason || 'revoked'})
+                      </Badge>
                     ) : (
                       <Badge variant="outline">GPS Unavailable</Badge>
                     )}
@@ -87,7 +89,9 @@ export default function LiveMapPage() {
                   {item.liveLocation?.active && item.liveLocation.updatedAt && (
                     <span className="block text-xs text-muted-foreground">
                       Last ping: {new Date(item.liveLocation.updatedAt).toLocaleTimeString()}
-                      {item.liveLocation.accuracy ? ` (±${Math.round(item.liveLocation.accuracy)}m)` : ''}
+                      {item.liveLocation.accuracy
+                        ? ` (±${Math.round(item.liveLocation.accuracy)}m)`
+                        : ''}
                     </span>
                   )}
                   {item.latitude === null && (
@@ -120,7 +124,9 @@ export default function LiveMapPage() {
                   <p>
                     Device GPS: {selected.liveLocation.latitude.toFixed(6)},{' '}
                     {selected.liveLocation.longitude?.toFixed(6)}
-                    {selected.liveLocation.accuracy ? ` · Accuracy ±${Math.round(selected.liveLocation.accuracy)}m` : ''}
+                    {selected.liveLocation.accuracy
+                      ? ` · Accuracy ±${Math.round(selected.liveLocation.accuracy)}m`
+                      : ''}
                     {selected.liveLocation.updatedAt
                       ? ` · Updated ${new Date(selected.liveLocation.updatedAt).toLocaleTimeString()} (${selected.liveLocation.isStale ? `STALE ${selected.liveLocation.ageSeconds}s` : `${selected.liveLocation.ageSeconds ?? 0}s ago`})`
                       : ''}
@@ -139,7 +145,8 @@ export default function LiveMapPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Navigation /> Directions to {selected.liveLocation?.active ? 'live location' : 'venue'}
+                  <Navigation /> Directions to{' '}
+                  {selected.liveLocation?.active ? 'live location' : 'venue'}
                 </a>
               )}
             </section>

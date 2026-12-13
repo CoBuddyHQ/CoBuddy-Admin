@@ -8,6 +8,9 @@ export const useFlaggedChats = () => {
   return {
     chats: query.data || [],
     isLoading: query.isLoading,
+    isError: query.isError,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
   };
 };
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function signInFixture(page: Page) {
+async function signInFixture(page: Page, roles = ['FINANCE_ADMIN']) {
   const requests: string[] = [];
   let released = false;
   let twoFactorEnabled = false;
@@ -19,7 +19,7 @@ async function signInFixture(page: Page) {
         id: 'browser-finance',
         name: 'Finance Test',
         email: 'finance@example.invalid',
-        roles: ['FINANCE_ADMIN'],
+        roles,
         cityScopeIds: [],
         twoFactorEnabled,
       };
@@ -165,13 +165,25 @@ test('escrow uses booking allocations and refreshes wallet balances after releas
   expect(errors).toEqual([]);
 });
 
-test('production blocks flagged chat review until its upstream transcript source is integrated', async ({
+test('flagged chat review distinguishes a provider outage from an empty result', async ({
   page,
 }) => {
-  await signInFixture(page);
+  await signInFixture(page, ['MODERATOR']);
+  let providerAvailable = false;
+  await page.route('**/api/moderation/flagged-chats?*', (route) =>
+    providerAvailable
+      ? route.fulfill({ json: { success: true, data: [] } })
+      : route.fulfill({ status: 503, json: { success: false } }),
+  );
   await page.goto('/moderation/flagged-chats');
-  await expect(page.getByRole('heading', { name: 'Module unavailable' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Tickets', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Could not load flagged chats' }),
+  ).toBeVisible();
+  await expect(page.getByText('No flagged chats.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Review', exact: true })).toHaveCount(0);
+  providerAvailable = true;
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByText('No flagged chats.')).toBeVisible();
 });
 
 test('profile enrolls MFA and sends a password recovery request', async ({ page }) => {

@@ -58,13 +58,14 @@ async function main() {
     await app.listen(0, '127.0.0.1');
     const address = app.getHttpServer().address();
     const base = 'http://127.0.0.1:' + address.port;
-    const request = async (method, route, token, body) => {
+    const request = async (method, route, token, body, serviceKey) => {
       const response = await fetch(base + route, {
         method,
         headers: {
           'User-Agent': userAgent,
           'Content-Type': 'application/json',
           ...(token ? { Authorization: 'Bearer ' + token } : {}),
+          ...(serviceKey ? { 'X-Internal-Service-Key': serviceKey } : {}),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(15000),
@@ -241,6 +242,27 @@ async function main() {
         op.route + (query ? '?' + query : ''),
         session.accessToken,
       );
+      if (op.route.startsWith('/api/internal/')) {
+        check(
+          'Staff JWT is not service authentication for GET ' + op.route,
+          response.status === 401,
+          'HTTP ' + response.status,
+        );
+        assert(process.env.INTERNAL_SERVICE_SECRET, 'Test internal service key is required');
+        const serviceResponse = await request(
+          'GET',
+          op.route + (query ? '?' + query : ''),
+          undefined,
+          undefined,
+          process.env.INTERNAL_SERVICE_SECRET,
+        );
+        check(
+          'Service-authenticated GET ' + op.route,
+          serviceResponse.status === 200 && serviceResponse.data?.success === true,
+          'HTTP ' + serviceResponse.status,
+        );
+        continue;
+      }
       const unavailable =
         op.route.startsWith('/api/moderation/flagged-chats') && response.status === 503;
       check(

@@ -563,11 +563,7 @@ export class ModerationService {
       };
     } catch (err: any) {
       this.logger.error(`Failed to list flagged chats: ${err.message}`);
-      return {
-        data: [],
-        meta: { total: 0, page: 1, pageSize: 20, totalPages: 0 },
-        message: 'No flagged chats found or customer backend unavailable',
-      };
+      throw new ServiceUnavailableException('Flagged chat provider is unavailable');
     }
   }
 

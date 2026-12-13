@@ -232,25 +232,41 @@ async function main() {
         .status === 201,
       'Finance can approve the request',
     );
-    const processed = await Promise.all(
+    const settlementAttempts = await Promise.all(
       [0, 1].map(() =>
         request('POST', `/financial/refunds/${dispute.refundId}/process`, finance, {}),
       ),
     );
     check(
-      processed.filter((result) => result.status === 201).length === 1,
-      'Concurrent processing must credit once',
+      settlementAttempts.every((result) => result.status === 503),
+      'Concurrent requests must fail closed while the settlement provider is unavailable',
     );
     const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id: walletId } });
     check(
-      wallet.balance.toFixed(2) === '35.11' &&
-        (await prisma.walletTransaction.count({ where: { refundId: dispute.refundId } })) === 1,
-      'Wallet and ledger must contain exactly one refund',
+      wallet.balance.toFixed(2) === '10.10' &&
+        (await prisma.walletTransaction.count({ where: { refundId: dispute.refundId } })) === 0,
+      'No credit or ledger entry may be posted without settlement',
+    );
+    const refund = await prisma.refund.findUniqueOrThrow({ where: { id: dispute.refundId } });
+    dispute = await prisma.bookingDispute.findUniqueOrThrow({ where: { id: disputeIds[0] } });
+    check(
+      refund.status === 'APPROVED' &&
+        dispute.workflowStatus === 'REFUND_PENDING' &&
+        dispute.resolvedAt === null,
+      'An unavailable provider must leave the approved refund and dispute pending',
+    );
+    check(
+      (
+        await request('POST', `/financial/refunds/${refund.id}/reject`, finance, {
+          reason: 'Test finance decision to decline the refund',
+        })
+      ).status === 201,
+      'Finance can decline an unsettled refund',
     );
     dispute = await prisma.bookingDispute.findUniqueOrThrow({ where: { id: disputeIds[0] } });
     check(
-      dispute.workflowStatus === 'RESOLVED_REFUND' && Boolean(dispute.resolvedAt),
-      'Dispute resolution must follow the committed ledger credit',
+      dispute.workflowStatus === 'RESOLVED_NO_REFUND' && Boolean(dispute.resolvedAt),
+      'Only the explicit finance decision may close this dispute without settlement',
     );
     check(
       (

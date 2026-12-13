@@ -1,174 +1,351 @@
 'use client';
 
+import { useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { hasPermission } from '@/lib/auth/permissions';
+import {
+  SessionDetailsPanel,
+  formatTimestamp,
+} from '@/modules/operations/active-sessions/components/SessionDetailsPanel';
+import { formatSessionStatus } from '@/modules/operations/active-sessions/session-realtime';
 import { useLiveSessions } from '@/modules/safety/live-sessions/hooks/useLiveSessions';
-import { AlertTriangle, Clock } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
+import {
+  AlertTriangle,
+  Clock,
+  Loader2,
+  MapPin,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  WifiOff,
+} from 'lucide-react';
 
 export default function LiveSessionsPage() {
-  const { sessions, isLoading, flagSession, conflictingSessionIds } = useLiveSessions();
+  const user = useAuthStore((state) => state.user);
+  const canViewLiveSafety = user ? hasPermission(user.roles, 'safety.liveSessions') : true;
+  const canEndSessions = user ? hasPermission(user.roles, 'ops.activeSessions') : false;
 
-  if (isLoading) return <div className="">Loading live sessions...</div>;
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
-  const activeSessions = sessions.filter((s) => s.status !== 'COMPLETED');
+  const {
+    sessions,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    selectedSession,
+    isDetailLoading,
+    isDetailError,
+    detailError,
+    connectionState,
+    lastUpdatedAt,
+    staleWarning,
+    flagSession,
+    isFlagging,
+    resolveSos,
+    isResolvingSos,
+    endSession,
+    isEndingSession,
+  } = useLiveSessions(selectedSessionId, { enabled: canViewLiveSafety });
+
+  if (user && !canViewLiveSafety) {
+    return (
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        Access Restricted: Your Admin role does not include Safety Live Sessions permissions.
+      </div>
+    );
+  }
+
+  const qLower = searchTerm.trim().toLowerCase();
+  const activeSessions = qLower
+    ? sessions.filter((s) =>
+        [s.customerName, s.companionName, s.sessionId, s.bookingRef, s.id, s.service, s.venueName]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(qLower),
+      )
+    : sessions;
+  const sosCount = activeSessions.filter((s) => s.sosTriggered).length;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Live Sessions Monitor"
-        description="Monitor ongoing bookings, check-ins, and handle SOS alerts."
+        title="Live Safety Monitor"
+        description="Realtime safety oversight of currently started sessions without exposing private contact details or raw GPS by default."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              data-testid="safety-realtime-badge"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
+                connectionState === 'live'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : connectionState === 'error'
+                    ? 'border-rose-200 bg-rose-50 text-rose-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}
+            >
+              {connectionState === 'live' ? (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  Live
+                </>
+              ) : connectionState === 'error' ? (
+                <>
+                  <WifiOff className="h-3.5 w-3.5" />
+                  Offline
+                </>
+              ) : (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Reconnecting
+                </>
+              )}
+            </div>
+            <span className="text-xs text-slate-500">
+              Last updated {lastUpdatedAt ? formatTimestamp(lastUpdatedAt) : 'Not loaded'}
+            </span>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Refresh
+            </Button>
+          </div>
+        }
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Active</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{activeSessions.length}</div>
+      {staleWarning && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{staleWarning}</span>
+        </div>
+      )}
+
+      {/* Safety Summary Strip */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className="border-emerald-100 bg-emerald-50/50">
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-emerald-700 uppercase">Started Sessions</p>
+                <h3 className="mt-1 text-2xl font-bold text-emerald-950">
+                  {activeSessions.length}
+                </h3>
+              </div>
+              <ShieldCheck className="h-8 w-8 text-emerald-600 opacity-80" />
+            </div>
           </CardContent>
         </Card>
-        <Card className="border-destructive">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-destructive">Active SOS</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-destructive" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-destructive">
-              {sessions.filter((s) => s.status === 'SOS_TRIGGERED').length}
+
+        <Card
+          className={sosCount > 0 ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50/50'}
+        >
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p
+                  className={`text-xs font-medium uppercase ${
+                    sosCount > 0 ? 'text-red-700' : 'text-slate-600'
+                  }`}
+                >
+                  Active SOS Alerts
+                </p>
+                <h3
+                  className={`mt-1 text-2xl font-bold ${
+                    sosCount > 0 ? 'text-red-900' : 'text-slate-800'
+                  }`}
+                >
+                  {sosCount}
+                </h3>
+              </div>
+              <ShieldAlert
+                className={`h-8 w-8 ${
+                  sosCount > 0 ? 'animate-pulse text-red-600' : 'text-slate-400'
+                }`}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200">
+          <CardContent className="pt-5">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" />
+              <Input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Filter by name, session ID, or booking..."
+                aria-label="Filter live safety sessions"
+                className="pl-8"
+              />
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Live Sessions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow className="whitespace-nowrap">
-                <TableHead>Session ID</TableHead>
-                <TableHead>Companion</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Venue location</TableHead>
-                <TableHead>Time Range</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Timer & Check-In</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {activeSessions.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                    No active sessions right now.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                activeSessions.map((session) => (
-                  <TableRow
-                    key={session.id}
-                    className={cn(session.status === 'SOS_TRIGGERED' && 'bg-destructive/10')}
-                  >
-                    <TableCell>
-                      <div className="font-mono text-xs">{session.id}</div>
-                      {conflictingSessionIds.has(session.id) && (
-                        <Badge variant="destructive" className="mt-1 text-[10px]">
-                          OVERLAP CONFLICT
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>{session.companionName}</TableCell>
-                    <TableCell>{session.customerName}</TableCell>
-                    <TableCell>
-                      <div className="text-sm">{session.venue}</div>
-                      <div className="text-xs text-muted-foreground font-mono">
-                        {session.venueLocation
-                          ? [
-                              session.venueLocation.lat.toFixed(4),
-                              session.venueLocation.lng.toFixed(4),
-                            ].join(', ')
-                          : 'Not recorded'}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-xs">
-                        Start: {new Date(session.startTime).toLocaleTimeString()}
-                      </div>
-                      <div className="text-xs">
-                        End: {new Date(session.expectedEndTime).toLocaleTimeString()}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {session.status === 'SOS_TRIGGERED' ? (
-                        <Badge variant="destructive" className="animate-pulse">
-                          SOS TRIGGERED
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary">ONGOING</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col gap-1">
-                        <Badge
-                          variant={
-                            session.timerStatus === 'ON_TRACK'
-                              ? 'outline'
-                              : session.timerStatus === 'RUNNING_LATE'
-                                ? 'secondary'
-                                : 'destructive'
-                          }
-                          className="w-max text-[10px]"
-                        >
-                          Timer: {session.timerStatus.replace('_', ' ')}
-                        </Badge>
-                        <Badge
-                          variant={
-                            session.checkInStatus === 'CHECKED_IN'
-                              ? 'default'
-                              : session.checkInStatus === 'NOT_YET' ||
-                                  session.checkInStatus === null
-                                ? 'outline'
-                                : 'destructive'
-                          }
-                          className="w-max text-[10px]"
-                        >
-                          Check-in: {session.checkInStatus?.replace('_', ' ') ?? 'Not recorded'}
-                        </Badge>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Button
-                        size="sm"
+      {/* Live Sessions Feed */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3">
+          <h2 className="text-sm font-semibold text-slate-800">Active Sessions Queue</h2>
+        </div>
+
+        {isLoading ? (
+          <div className="flex h-64 items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+            <span className="ml-2 text-sm text-slate-500">Loading active safety sessions...</span>
+          </div>
+        ) : isError ? (
+          <div className="m-5 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <p className="font-semibold">Unable to load live sessions</p>
+            <p className="mt-1 text-xs">
+              {String((error as any)?.response?.data?.message || (error as Error)?.message || '')}
+            </p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : activeSessions.length === 0 ? (
+          <div className="py-12 text-center">
+            <ShieldCheck className="mx-auto mb-3 h-12 w-12 text-emerald-500 opacity-60" />
+            <p className="font-medium text-slate-700">No active started sessions in your scope</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Only started sessions appear here; ended sessions move to the Ended view in
+              Operations.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {activeSessions.map((session) => (
+              <div
+                key={session.id}
+                className={`flex flex-col justify-between gap-4 p-5 transition-colors sm:flex-row sm:items-center ${
+                  session.sosTriggered ? 'bg-red-50/60' : 'hover:bg-slate-50/70'
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSessionId(session.id)}
+                      className="font-mono text-xs font-semibold text-emerald-700 underline-offset-2 hover:underline"
+                    >
+                      {session.sessionId || session.bookingRef}
+                    </button>
+                    <Badge
+                      variant="outline"
+                      className={
+                        session.status === 'EXTENDED'
+                          ? 'border-amber-200 bg-amber-50 text-amber-700'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      }
+                    >
+                      {formatSessionStatus(session.status)}
+                    </Badge>
+                    {session.sosTriggered ? (
+                      <Badge variant="destructive">ACTIVE SOS</Badge>
+                    ) : (
+                      <Badge
                         variant="outline"
-                        className="text-destructive"
-                        onClick={() => flagSession(session.id)}
-                        disabled={session.status === 'SOS_TRIGGERED'}
+                        className="border-emerald-200 bg-emerald-50 text-emerald-700"
                       >
-                        <AlertTriangle className="h-4 w-4 mr-1" /> Flag to Ops
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                        Safe
+                      </Badge>
+                    )}
+                    <Badge variant="outline" className="border-slate-200 text-slate-600">
+                      {session.telemetryStatusLabel}
+                    </Badge>
+                  </div>
+
+                  <div className="text-sm font-medium text-slate-900">
+                    {session.customerName} &harr; {session.companionName}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                    <span>{session.service}</span>
+                    <span className="flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5" />
+                      {session.venueName}
+                      {session.venueCity ? ` (${session.venueCity})` : ''}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5" />
+                      Started: {formatTimestamp(session.actualStartTime)}
+                    </span>
+                    <span>Updated: {formatTimestamp(session.lastUpdatedAt)}</span>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedSessionId(session.id)}
+                  >
+                    Details
+                  </Button>
+                  {session.sosTriggered ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => resolveSos(session.id)}
+                      disabled={isResolvingSos}
+                      className="border-emerald-500 text-emerald-700 hover:bg-emerald-50"
+                    >
+                      Resolve SOS
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => flagSession(session.id)}
+                      disabled={isFlagging}
+                      className="border-amber-200 text-amber-700 hover:bg-amber-50"
+                    >
+                      <AlertTriangle className="mr-1.5 h-3.5 w-3.5" />
+                      Safety Check
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Dialog
+        open={Boolean(selectedSessionId)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedSessionId(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Session Details</DialogTitle>
+          </DialogHeader>
+          <SessionDetailsPanel
+            key={selectedSessionId ?? 'none'}
+            session={selectedSession}
+            isLoading={isDetailLoading}
+            isError={isDetailError}
+            errorMessage={
+              (detailError as any)?.response?.data?.message ||
+              (detailError as Error)?.message ||
+              null
+            }
+            canEndSession={canEndSessions}
+            isEndingSession={isEndingSession}
+            onEndSession={(id, reason) => endSession({ id, reason })}
+            onRetry={() => void refetch()}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -5,6 +5,9 @@ test('booking venues use reported coordinates and retain unlocated sessions', as
 }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('admin_token', 'booking-map-fixture'));
   await page.route('https://maps.googleapis.com/**', (route) => route.abort());
+  await page.route('https://www.openstreetmap.org/export/embed.html?*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Map fixture</p>' }),
+  );
   let fail = false;
   await page.route(
     (url) =>
@@ -41,14 +44,17 @@ test('booking venues use reported coordinates and retain unlocated sessions', as
   await page.goto('/operations/live-map');
   await expect(page.getByText('Active Sessions (2)')).toBeVisible();
   await expect(page.getByText('Venue location unavailable for 1 booking(s).')).toBeVisible();
-  await page.getByRole('button', { name: /BOOK-ONE/ }).click();
+  const bookings = page.getByRole('region', { name: 'Active bookings', exact: true });
+  await bookings.getByRole('button', { name: /BOOK-ONE/ }).click();
   await expect(page.getByText('Venue coordinates: 18.520400, 73.856700')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Directions to venue' })).toHaveAttribute(
     'href',
     'https://www.google.com/maps/dir/?api=1&destination=18.5204%2C73.8567',
   );
-  await expect(page.getByText(/Google Maps is (unavailable|not configured)\./)).toBeVisible();
-  await page.getByRole('button', { name: /BOOK-MISSING/ }).click();
+  await expect(page.getByTitle('Active booking venues on OpenStreetMap')).toBeVisible({
+    timeout: 25000,
+  });
+  await bookings.getByRole('button', { name: /BOOK-MISSING/ }).click();
   await expect(page.getByRole('link', { name: 'Directions to venue' })).toHaveCount(0);
   fail = true;
   await page.getByRole('button', { name: 'Refresh bookings' }).click();

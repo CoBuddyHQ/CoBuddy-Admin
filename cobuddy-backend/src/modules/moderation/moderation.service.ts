@@ -563,11 +563,7 @@ export class ModerationService {
       };
     } catch (err: any) {
       this.logger.error(`Failed to list flagged chats: ${err.message}`);
-      return {
-        data: [],
-        meta: { total: 0, page: 1, pageSize: 20, totalPages: 0 },
-        message: 'No flagged chats found or customer backend unavailable',
-      };
+      throw new ServiceUnavailableException('Flagged chat provider is unavailable');
     }
   }
 
@@ -963,7 +959,7 @@ export class ModerationService {
     });
     if (!appeal) throw new NotFoundException('Appeal not found');
 
-    const updated = await this.prisma.$transaction(async (tx: any) => {
+    const { updated, liftedBan } = await this.prisma.$transaction(async (tx: any) => {
       const result = await tx.userBanAppeal.update({
         where: { id },
         data: {
@@ -974,6 +970,7 @@ export class ModerationService {
         },
       });
 
+      let banRecord: any = null;
       if (dto.status === AppealStatus.APPROVED) {
         await tx.userBan.update({
           where: { id: appeal.banId },
@@ -984,19 +981,61 @@ export class ModerationService {
           },
         });
 
-        const ban = await tx.userBan.findUnique({ where: { id: appeal.banId } });
-        if (ban) {
+        banRecord = await tx.userBan.findUnique({ where: { id: appeal.banId } });
+        if (banRecord) {
           const userUpdate: any = { status: 'ACTIVE' };
-          if (ban.userType === 'CUSTOMER') {
-            await tx.customer.update({ where: { id: ban.userId }, data: userUpdate });
-          } else if (ban.userType === 'COMPANION') {
-            await tx.companion.update({ where: { id: ban.userId }, data: userUpdate });
+          if (banRecord.userType === 'CUSTOMER') {
+            await tx.customer
+              .update({ where: { id: banRecord.userId }, data: userUpdate })
+              .catch(() => {});
+          } else if (banRecord.userType === 'COMPANION') {
+            await tx.companion
+              .update({ where: { id: banRecord.userId }, data: userUpdate })
+              .catch(() => {});
           }
         }
       }
 
-      return result;
+      return { updated: result, liftedBan: banRecord };
     });
+
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
+    if (dto.status === AppealStatus.APPROVED && liftedBan && internalSecret) {
+      const liftNote = dto.reviewNote || 'Your appeal was approved by Trust & Safety.';
+      if (liftedBan.userType === 'CUSTOMER') {
+        const customerApiUrl = (
+          process.env.CUSTOMER_API_URL || 'http://customer-backend:4002'
+        ).replace(/\/+$/, '');
+        await fetch(
+          `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(liftedBan.userId)}/ban`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ isBanned: false, reason: liftNote }),
+            signal: AbortSignal.timeout(12000),
+          },
+        ).catch(() => {});
+      } else if (liftedBan.userType === 'COMPANION') {
+        const companionApiUrl = (
+          process.env.COMPANION_API_URL || 'http://companion-backend:4001'
+        ).replace(/\/+$/, '');
+        await fetch(
+          `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(liftedBan.userId)}/ban`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ isBanned: false, reason: liftNote }),
+            signal: AbortSignal.timeout(12000),
+          },
+        ).catch(() => {});
+      }
+    }
 
     return { data: updated, message: 'Appeal status updated' };
   }

@@ -58,13 +58,14 @@ async function main() {
     await app.listen(0, '127.0.0.1');
     const address = app.getHttpServer().address();
     const base = 'http://127.0.0.1:' + address.port;
-    const request = async (method, route, token, body) => {
+    const request = async (method, route, token, body, serviceKey) => {
       const response = await fetch(base + route, {
         method,
         headers: {
           'User-Agent': userAgent,
           'Content-Type': 'application/json',
           ...(token ? { Authorization: 'Bearer ' + token } : {}),
+          ...(serviceKey ? { 'X-Internal-Service-Key': serviceKey } : {}),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(15000),
@@ -224,6 +225,40 @@ async function main() {
     for (const op of operations.filter(
       (op) => op.method === 'GET' && !op.route.includes('{') && !publicRoutes.has(op.route),
     )) {
+      if (op.route === '/api/operations/sessions/stream') {
+        const streamController = new AbortController();
+        const streamTimer = setTimeout(() => streamController.abort(), 5000);
+        try {
+          const streamResp = await fetch(base + op.route, {
+            headers: {
+              'User-Agent': userAgent,
+              Accept: 'text/event-stream',
+              Authorization: 'Bearer ' + session.accessToken,
+            },
+            signal: streamController.signal,
+          });
+          const contentType = streamResp.headers.get('content-type') || '';
+          const reader = streamResp.body?.getReader();
+          const firstChunk = reader
+            ? await Promise.race([
+                reader.read().then((r) => new TextDecoder().decode(r.value || new Uint8Array())),
+                new Promise((resolve) => setTimeout(() => resolve(''), 3000)),
+              ])
+            : '';
+          streamController.abort();
+          check(
+            'Authenticated SSE GET ' + op.route,
+            streamResp.status === 200 &&
+              contentType.includes('text/event-stream') &&
+              firstChunk.includes('event: connected'),
+            'HTTP ' + streamResp.status,
+          );
+        } finally {
+          clearTimeout(streamTimer);
+          streamController.abort();
+        }
+        continue;
+      }
       const query = queryFixtures.get(op.route);
       const required = (op.definition.parameters || []).filter(
         (parameter) => parameter.in === 'query' && parameter.required,
@@ -241,6 +276,27 @@ async function main() {
         op.route + (query ? '?' + query : ''),
         session.accessToken,
       );
+      if (op.route.startsWith('/api/internal/')) {
+        check(
+          'Staff JWT is not service authentication for GET ' + op.route,
+          response.status === 401,
+          'HTTP ' + response.status,
+        );
+        assert(process.env.INTERNAL_SERVICE_SECRET, 'Test internal service key is required');
+        const serviceResponse = await request(
+          'GET',
+          op.route + (query ? '?' + query : ''),
+          undefined,
+          undefined,
+          process.env.INTERNAL_SERVICE_SECRET,
+        );
+        check(
+          'Service-authenticated GET ' + op.route,
+          serviceResponse.status === 200 && serviceResponse.data?.success === true,
+          'HTTP ' + serviceResponse.status,
+        );
+        continue;
+      }
       const unavailable =
         op.route.startsWith('/api/moderation/flagged-chats') && response.status === 503;
       check(

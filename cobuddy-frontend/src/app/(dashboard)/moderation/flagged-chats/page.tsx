@@ -9,13 +9,24 @@ import { useRouter } from 'next/navigation';
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@tremor/react';
 
 export default function FlaggedChatsPage() {
-  const { chats, isLoading } = useFlaggedChats();
+  const { chats, isLoading, isError, isFetching, refetch } = useFlaggedChats();
   const router = useRouter();
 
   const listContent = (
     <div className="p-4">
       {isLoading ? (
-        <div>Loading...</div>
+        <div role="status">Loading flagged chats...</div>
+      ) : isError ? (
+        <div role="alert" className="space-y-3">
+          <p>
+            Could not load flagged chats. Chat review is unavailable until the data source responds.
+          </p>
+          <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : chats.length === 0 ? (
+        <p>No flagged chats.</p>
       ) : (
         <Table>
           <TableHead>

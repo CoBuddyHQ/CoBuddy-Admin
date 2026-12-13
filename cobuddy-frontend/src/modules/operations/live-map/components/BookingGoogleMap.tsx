@@ -68,21 +68,30 @@ export function BookingGoogleMap({
 
   const fallbackPins = useMemo(
     () =>
-      located.map((item) => ({
-        id: item.id,
-        label: item.sessionId,
-        sublabel: `${item.companionName} / ${item.userName}`,
-        lat: item.latitude,
-        lng: item.longitude,
-        tone: (item.status === 'ARRIVING' ? 'warning' : 'success') as 'warning' | 'success',
-      })),
+      located.map((item) => {
+        const hasLive = Boolean(item.liveLocation?.active);
+        const gpsTag = hasLive
+          ? item.liveLocation?.isStale
+            ? 'GPS stale'
+            : `Live ${item.liveLocation?.actorType || 'GPS'}`
+          : 'Venue pin only';
+        return {
+          id: item.id,
+          label: item.sessionId,
+          sublabel: `${item.companionName} / ${item.userName} · ${gpsTag}`,
+          lat: item.latitude,
+          lng: item.longitude,
+          tone: (hasLive && !item.liveLocation?.isStale ? 'success' : 'warning') as
+            'warning' | 'success',
+        };
+      }),
     [located],
   );
 
   return (
     <section aria-label="Booking venue map" className="min-w-0">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">Booking venues ({located.length})</h2>
+        <h2 className="text-base font-semibold">Live Map &amp; Venues ({located.length})</h2>
         <Button
           size="icon"
           variant="outline"
@@ -115,21 +124,25 @@ export function BookingGoogleMap({
               onTilesLoaded={() => setReady(true)}
             >
               <Camera markers={located} selectedId={selectedId} fit={fit} />
-              {located.map((item) => (
-                <AdvancedMarker
-                  key={item.id}
-                  position={{ lat: item.latitude, lng: item.longitude }}
-                  title={`${item.sessionId}: ${item.status}`}
-                  onClick={() => onSelect(item.id)}
-                  zIndex={selectedId === item.id ? 100 : 1}
-                >
-                  <Pin
-                    background={item.status === 'ARRIVING' ? '#d97706' : '#15803d'}
-                    borderColor={selectedId === item.id ? '#111827' : '#ffffff'}
-                    glyphColor="#ffffff"
-                  />
-                </AdvancedMarker>
-              ))}
+              {located.map((item) => {
+                const isLiveGps = Boolean(item.liveLocation?.active);
+                const isFreshLive = isLiveGps && !item.liveLocation?.isStale;
+                return (
+                  <AdvancedMarker
+                    key={item.id}
+                    position={{ lat: item.latitude, lng: item.longitude }}
+                    title={`${item.sessionId}: ${isLiveGps ? (isFreshLive ? 'Live GPS' : 'Stale GPS') : 'Venue Pin'}`}
+                    onClick={() => onSelect(item.id)}
+                    zIndex={selectedId === item.id ? 100 : 1}
+                  >
+                    <Pin
+                      background={isFreshLive ? '#15803d' : isLiveGps ? '#d97706' : '#475569'}
+                      borderColor={selectedId === item.id ? '#111827' : '#ffffff'}
+                      glyphColor="#ffffff"
+                    />
+                  </AdvancedMarker>
+                );
+              })}
             </Map>
           </APIProvider>
         )}

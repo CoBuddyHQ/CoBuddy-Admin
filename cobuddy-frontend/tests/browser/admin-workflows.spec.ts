@@ -81,7 +81,7 @@ const screens = [
   ['/operations/venues', 'Venue Management', '/operations/venues'],
   ['/platform-config/policy-docs', 'Policy & Legal Documents', '/platform-config/policy-docs'],
   ['/platform-config/training', 'Training & Content Management', '/platform-config/training'],
-  ['/marketing/notifications', 'Push Notifications & Triggers', '/marketing/notifications'],
+  ['/marketing/notifications', 'Push Notifications & Triggers', '/marketing/announcements'],
   ['/legal/data-privacy', 'Data Privacy & Deletion Requests', '/legal/data-privacy'],
   ['/legal/legal-requests', 'Law-Enforcement Request Tracker', '/legal/legal-requests'],
   ['/support/sla-dashboard', 'SLA Tracking Dashboard', '/support/sla-dashboard/alerts'],
@@ -96,7 +96,7 @@ for (const [path, heading, endpoint] of screens) {
     await expect(
       page.getByRole('heading', { name: new RegExp(heading.replace(/[&]/g, '&')) }).first(),
     ).toBeVisible();
-    expect(requested).toContain(endpoint);
+    await expect.poll(() => requested.includes(endpoint)).toBe(true);
     expect(requested).not.toContain('/employees');
     await expect(page.getByText('Module unavailable')).toHaveCount(0);
   });
@@ -162,7 +162,7 @@ test('workflow read errors show retry instead of an empty successful list', asyn
 
 test('notifications cannot send through an unconfigured provider', async ({ page }) => {
   await configure(page, {
-    '/marketing/notifications': [
+    '/marketing/announcements': [
       {
         id: 'draft',
         title: 'Saved draft',
@@ -175,7 +175,7 @@ test('notifications cannot send through an unconfigured provider', async ({ page
   });
   await page.goto('/marketing/notifications');
   await expect(page.getByText('Saved draft')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Send Now/i })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send push', exact: true })).toBeDisabled();
 });
 
 test('SLA does not invent a resolution time for unmeasured historical tickets', async ({

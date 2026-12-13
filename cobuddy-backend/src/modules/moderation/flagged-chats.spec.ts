@@ -29,6 +29,23 @@ describe('Unconfigured flagged chat integration', () => {
       ServiceUnavailableException,
     );
   });
+  it('distinguishes an upstream outage from an empty flagged chat list', async () => {
+    process.env.INTERNAL_SERVICE_SECRET = 'test-fixture-only';
+    const fetchStub = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('upstream offline'));
+    try {
+      await expect(service.listFlaggedChats({ page: 1, pageSize: 20 })).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      fetchStub.mockResolvedValueOnce(Response.json({ data: [] }));
+
+      await expect(service.listFlaggedChats({ page: 1, pageSize: 20 })).resolves.toEqual({
+        data: [],
+      });
+    } finally {
+      fetchStub.mockRestore();
+    }
+  });
+
   it('does not report a decision as saved when no storage integration exists', async () => {
     await expect(
       service.decideFlaggedChat('chat-1', { action: 'DISMISS' } as any, {} as any),

@@ -68,9 +68,32 @@ export default function LiveMapPage() {
                   <span className="block break-words text-xs text-muted-foreground">
                     {item.companionName} / {item.userName}
                   </span>
-                  <Badge variant={item.status === 'ARRIVING' ? 'outline' : 'secondary'}>
-                    {item.status.replaceAll('_', ' ')}
-                  </Badge>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge variant={item.status === 'ARRIVING' ? 'outline' : 'secondary'}>
+                      {item.status.replaceAll('_', ' ')}
+                    </Badge>
+                    {item.liveLocation?.active ? (
+                      <Badge variant={item.liveLocation.isStale ? 'destructive' : 'default'}>
+                        {item.liveLocation.isStale
+                          ? `GPS Stale (${item.liveLocation.ageSeconds ?? 0}s)`
+                          : `GPS Live · ${item.liveLocation.actorType || 'DEVICE'}`}
+                      </Badge>
+                    ) : item.liveLocation && !item.liveLocation.active ? (
+                      <Badge variant="outline">
+                        GPS Stopped ({item.liveLocation.reason || 'revoked'})
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">GPS Unavailable</Badge>
+                    )}
+                  </div>
+                  {item.liveLocation?.active && item.liveLocation.updatedAt && (
+                    <span className="block text-xs text-muted-foreground">
+                      Last ping: {new Date(item.liveLocation.updatedAt).toLocaleTimeString()}
+                      {item.liveLocation.accuracy
+                        ? ` (±${Math.round(item.liveLocation.accuracy)}m)`
+                        : ''}
+                    </span>
+                  )}
                   {item.latitude === null && (
                     <span className="block text-xs text-muted-foreground">
                       Venue location unavailable
@@ -84,13 +107,37 @@ export default function LiveMapPage() {
         <div className="min-w-0">
           <BookingGoogleMap markers={markers} selectedId={selectedId} onSelect={setSelectedId} />
           {selected && (
-            <section aria-label="Selected booking venue" className="space-y-3 border-b py-4">
+            <section aria-label="Selected booking telemetry" className="space-y-3 border-b py-4">
               <h3 className="break-all text-sm font-semibold">{selected.sessionId}</h3>
-              <p className="text-sm text-muted-foreground">
-                {selected.latitude !== null && selected.longitude !== null
-                  ? `Venue coordinates: ${selected.latitude.toFixed(6)}, ${selected.longitude.toFixed(6)}`
-                  : 'Venue location unavailable'}
-              </p>
+              <div className="space-y-1 text-sm text-muted-foreground">
+                <p>
+                  GPS Consent:{' '}
+                  <strong className="text-foreground">
+                    {selected.liveLocation?.active && selected.liveLocation.consentGranted
+                      ? `Active (${selected.liveLocation.actorType || 'Device'})`
+                      : selected.liveLocation && !selected.liveLocation.consentGranted
+                        ? `Stopped / Revoked (${selected.liveLocation.reason || 'stopped'})`
+                        : 'Not Shared / Unavailable'}
+                  </strong>
+                </p>
+                {selected.liveLocation?.active && selected.liveLocation.latitude !== undefined ? (
+                  <p>
+                    Device GPS: {selected.liveLocation.latitude.toFixed(6)},{' '}
+                    {selected.liveLocation.longitude?.toFixed(6)}
+                    {selected.liveLocation.accuracy
+                      ? ` · Accuracy ±${Math.round(selected.liveLocation.accuracy)}m`
+                      : ''}
+                    {selected.liveLocation.updatedAt
+                      ? ` · Updated ${new Date(selected.liveLocation.updatedAt).toLocaleTimeString()} (${selected.liveLocation.isStale ? `STALE ${selected.liveLocation.ageSeconds}s` : `${selected.liveLocation.ageSeconds ?? 0}s ago`})`
+                      : ''}
+                  </p>
+                ) : null}
+                <p>
+                  {selected.venueLatitude !== null && selected.venueLongitude !== null
+                    ? `Venue coordinates: ${selected.venueLatitude.toFixed(6)}, ${selected.venueLongitude.toFixed(6)}`
+                    : 'Venue location unavailable'}
+                </p>
+              </div>
               {selected.latitude !== null && selected.longitude !== null && (
                 <a
                   className={buttonVariants({ variant: 'outline' })}
@@ -98,7 +145,8 @@ export default function LiveMapPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Navigation /> Directions to venue
+                  <Navigation /> Directions to{' '}
+                  {selected.liveLocation?.active ? 'live location' : 'venue'}
                 </a>
               )}
             </section>

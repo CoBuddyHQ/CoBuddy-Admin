@@ -1,65 +1,149 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { liveSessionsApi } from '../api';
+'use client';
+
+import { useCallback, useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { endSession, getSessionDetails } from '@/modules/operations/active-sessions/api';
+import { useSessionStream } from '@/modules/operations/active-sessions/hooks/useSessionStream';
+import { isEndedSessionStatus } from '@/modules/operations/active-sessions/session-realtime';
+import type { SessionDetails } from '@/modules/operations/active-sessions/types';
 import { toast } from 'sonner';
-import { useSystemConfig } from '@/modules/system/config/hooks/useSystemConfig';
-import { useMemo } from 'react';
+import { flagLiveSession, getLiveSessions, resolveLiveSessionSos } from '../api';
+import type { LiveSession } from '../types';
 
-export const useLiveSessions = () => {
+const LIVE_SESSIONS_KEY = ['safety', 'live-sessions'] as const;
+const LIVE_SESSION_DETAIL_KEY = ['safety', 'live-session-detail'] as const;
+
+export function useLiveSessions(
+  selectedSessionId: string | null = null,
+  options: { enabled?: boolean } = {},
+) {
+  const enabled = options.enabled ?? true;
   const queryClient = useQueryClient();
-  const { config } = useSystemConfig();
 
-  const { data: sessions = [], isLoading } = useQuery({
-    queryKey: ['liveSessions'],
-    queryFn: liveSessionsApi.getLiveSessions,
-    refetchInterval: 2000,
+  const invalidateAll = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: LIVE_SESSIONS_KEY });
+    void queryClient.invalidateQueries({ queryKey: LIVE_SESSION_DETAIL_KEY });
+  }, [queryClient]);
+
+  const { deduplicator, connectionState, lastUpdatedAt, setLastUpdatedAt, staleWarning } =
+    useSessionStream({
+      enabled,
+      onEventAccepted: invalidateAll,
+      onReconnect: invalidateAll,
+    });
+
+  const query = useQuery<LiveSession[]>({
+    queryKey: LIVE_SESSIONS_KEY,
+    queryFn: async () => {
+      const rows = await getLiveSessions();
+      const filtered = rows.filter((row) => !isEndedSessionStatus(row.status));
+      const summaries = filtered
+        .map((r) => r.sessionSummary)
+        .filter((s): s is NonNullable<typeof s> => Boolean(s));
+      const guardedSummaries = new Map(
+        deduplicator.observeSessions(summaries).map((s) => [s.bookingId, s]),
+      );
+      setLastUpdatedAt(new Date().toISOString());
+      return filtered.filter((row) => {
+        const protectedSummary = guardedSummaries.get(row.id);
+        return !protectedSummary || protectedSummary.viewGroup !== 'ENDED';
+      });
+    },
+    enabled,
+    refetchInterval: connectionState === 'live' ? 30_000 : 8_000,
+    retry: 1,
   });
 
-  const conflictingSessionIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (!config?.booking?.overlappingSessionConflictDetection) return ids;
-
-    const ongoing = sessions.filter((s) => s.status === 'ONGOING');
-    for (let i = 0; i < ongoing.length; i++) {
-      for (let j = i + 1; j < ongoing.length; j++) {
-        const s1 = ongoing[i];
-        const s2 = ongoing[j];
-        if (s1.companionId === s2.companionId) {
-          const s1Start = new Date(s1.startTime).getTime();
-          const s1End = new Date(s1.expectedEndTime).getTime();
-          const s2Start = new Date(s2.startTime).getTime();
-          const s2End = new Date(s2.expectedEndTime).getTime();
-
-          if (s1Start < s2End && s1End > s2Start) {
-            ids.add(s1.id);
-            ids.add(s2.id);
-          }
-        }
+  const detailQuery = useQuery<SessionDetails>({
+    queryKey: [...LIVE_SESSION_DETAIL_KEY, selectedSessionId],
+    queryFn: async () => {
+      const detail = await getSessionDetails(selectedSessionId!);
+      const cached = queryClient.getQueryData<SessionDetails>([
+        ...LIVE_SESSION_DETAIL_KEY,
+        selectedSessionId,
+      ]);
+      if (cached && !deduplicator.shouldAcceptDetailUpdate(detail, cached)) {
+        return cached;
       }
-    }
-    return ids;
-  }, [sessions, config?.booking?.overlappingSessionConflictDetection]);
+      setLastUpdatedAt(detail.lastUpdatedAt || new Date().toISOString());
+      return detail;
+    },
+    enabled: enabled && Boolean(selectedSessionId),
+    refetchInterval:
+      enabled && selectedSessionId ? (connectionState === 'live' ? 30_000 : 8_000) : false,
+    retry: 1,
+  });
 
-  const { mutate: resolveSOS } = useMutation({
-    mutationFn: (id: string) => liveSessionsApi.resolveSOS(id),
+  const flagMutation = useMutation({
+    mutationFn: (bookingId: string) => flagLiveSession(bookingId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['liveSessions'] });
-      toast.success('SOS alert resolved');
+      toast.success('Safety check triggered and audit logged');
+      invalidateAll();
+    },
+    onError: () => {
+      toast.error('Failed to trigger safety check');
     },
   });
 
-  const { mutate: flagSession } = useMutation({
-    mutationFn: (id: string) => liveSessionsApi.flagSession(id),
+  const resolveSosMutation = useMutation({
+    mutationFn: (bookingId: string) => resolveLiveSessionSos(bookingId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['liveSessions'] });
-      toast.success('Session flagged to Safety Ops');
+      toast.success('SOS Alert marked resolved in session log');
+      invalidateAll();
+    },
+    onError: () => {
+      toast.error('Failed to resolve SOS');
     },
   });
 
-  return {
-    sessions,
-    isLoading,
-    resolveSOS,
-    flagSession,
-    conflictingSessionIds,
-  };
-};
+  const endSessionMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => endSession(id, reason),
+    onSuccess: () => {
+      toast.success('Session ended by Admin');
+      invalidateAll();
+    },
+  });
+
+  return useMemo(
+    () => ({
+      sessions: query.data ?? [],
+      isLoading: query.isLoading,
+      isError: query.isError,
+      error: query.error,
+      refetch: query.refetch,
+      selectedSession: detailQuery.data ?? null,
+      isDetailLoading: detailQuery.isLoading,
+      isDetailError: detailQuery.isError,
+      detailError: detailQuery.error,
+      connectionState,
+      lastUpdatedAt,
+      staleWarning,
+      flagSession: flagMutation.mutate,
+      isFlagging: flagMutation.isPending,
+      resolveSos: resolveSosMutation.mutate,
+      isResolvingSos: resolveSosMutation.isPending,
+      endSession: endSessionMutation.mutateAsync,
+      isEndingSession: endSessionMutation.isPending,
+    }),
+    [
+      query.data,
+      query.isLoading,
+      query.isError,
+      query.error,
+      query.refetch,
+      detailQuery.data,
+      detailQuery.isLoading,
+      detailQuery.isError,
+      detailQuery.error,
+      connectionState,
+      lastUpdatedAt,
+      staleWarning,
+      flagMutation.mutate,
+      flagMutation.isPending,
+      resolveSosMutation.mutate,
+      resolveSosMutation.isPending,
+      endSessionMutation.mutateAsync,
+      endSessionMutation.isPending,
+    ],
+  );
+}

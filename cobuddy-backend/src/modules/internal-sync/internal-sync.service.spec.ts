@@ -283,3 +283,102 @@ describe('dispute and SOS resolution synchronization', () => {
     });
   });
 });
+
+describe('legal consent synchronization and audit trail', () => {
+  it('saves consent once per published policy version, writes an AuditLog, and deduplicates retries', async () => {
+    const published = [
+      { id: 'pol-terms', docKey: 'TERMS', version: '1.0' },
+      { id: 'pol-privacy', docKey: 'PRIVACY', version: '1.0' },
+    ];
+    const stored: Array<{
+      documentId: string;
+      userId: string;
+      userType: string;
+      ipAddress: string;
+    }> = [];
+    const prisma: any = {
+      policyDocument: { findMany: jest.fn().mockResolvedValue(published) },
+      policyConsent: {
+        findMany: jest
+          .fn()
+          .mockImplementation(async ({ where }: any) =>
+            stored.filter(
+              (r) =>
+                r.userId === where.userId &&
+                r.userType === where.userType &&
+                where.documentId.in.includes(r.documentId),
+            ),
+          ),
+        createMany: jest.fn().mockImplementation(async ({ data }: any) => {
+          for (const row of data) {
+            if (
+              !stored.some(
+                (s) =>
+                  s.documentId === row.documentId &&
+                  s.userId === row.userId &&
+                  s.userType === row.userType,
+              )
+            ) {
+              stored.push(row);
+            }
+          }
+          return { count: data.length };
+        }),
+      },
+      auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
+    };
+
+    const service = new InternalSyncService(prisma);
+    const first = await service.syncLegalConsent({
+      userId: 'cust-1',
+      userType: 'CUSTOMER',
+      policies: [
+        { policyId: 'pol-terms', docKey: 'TERMS', version: '1.0' },
+        { policyId: 'pol-privacy', docKey: 'PRIVACY', version: '1.0' },
+      ],
+      requestId: 'req-123',
+      ipAddress: '10.0.0.1',
+    });
+
+    expect(first).toMatchObject({ success: true, alreadyAccepted: false, savedCount: 2 });
+    expect(stored).toHaveLength(2);
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+
+    const retry = await service.syncLegalConsent({
+      userId: 'cust-1',
+      userType: 'CUSTOMER',
+      policies: [
+        { policyId: 'pol-terms', docKey: 'TERMS', version: '1.0' },
+        { policyId: 'pol-privacy', docKey: 'PRIVACY', version: '1.0' },
+      ],
+      requestId: 'req-124',
+      ipAddress: '10.0.0.1',
+    });
+
+    expect(retry).toMatchObject({ success: true, alreadyAccepted: true, savedCount: 0 });
+    expect(stored).toHaveLength(2);
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects stale or unpublished policy versions with ConflictException', async () => {
+    const prisma: any = {
+      policyDocument: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'pol-terms-v2', docKey: 'TERMS', version: '2.0' }]),
+      },
+      policyConsent: { findMany: jest.fn(), createMany: jest.fn() },
+      auditLog: { create: jest.fn() },
+    };
+    const service = new InternalSyncService(prisma);
+
+    await expect(
+      service.syncLegalConsent({
+        userId: 'cust-1',
+        userType: 'CUSTOMER',
+        policies: [{ policyId: 'pol-terms-v1', docKey: 'TERMS', version: '1.0' }],
+      }),
+    ).rejects.toThrow('not the currently published version');
+    expect(prisma.policyConsent.createMany).not.toHaveBeenCalled();
+  });
+});

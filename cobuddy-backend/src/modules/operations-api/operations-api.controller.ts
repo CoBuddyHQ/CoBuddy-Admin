@@ -99,6 +99,7 @@ export class OperationsApiController {
 
     req.on('close', cleanup);
     req.on('aborted', cleanup);
+    res.on('close', cleanup);
   }
 
   @Get('operations/sessions')

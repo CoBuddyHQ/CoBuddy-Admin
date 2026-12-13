@@ -119,6 +119,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     }
 
+    if (res.headersSent) {
+      if (!res.writableEnded && !res.destroyed) {
+        res.end();
+      }
+      return;
+    }
+
     const payload: ErrorPayload = {
       success: false,
       error: { code, message, details },

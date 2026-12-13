@@ -25,11 +25,14 @@ export class TransformInterceptor<T> implements NestInterceptor<T, ApiResponse<T
 
     return next.handle().pipe(
       map((raw: any) => {
+        if (res.headersSent) {
+          return raw;
+        }
         const data = raw?.data !== undefined ? raw.data : raw;
         const message = raw?.message || 'OK';
         const meta = raw?.meta || undefined;
 
-        if (req.id) {
+        if (req.id && !res.headersSent) {
           res.setHeader('X-Request-Id', req.id);
         }
 

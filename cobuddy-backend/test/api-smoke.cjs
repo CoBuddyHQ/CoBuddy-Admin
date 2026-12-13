@@ -225,6 +225,40 @@ async function main() {
     for (const op of operations.filter(
       (op) => op.method === 'GET' && !op.route.includes('{') && !publicRoutes.has(op.route),
     )) {
+      if (op.route === '/api/operations/sessions/stream') {
+        const streamController = new AbortController();
+        const streamTimer = setTimeout(() => streamController.abort(), 5000);
+        try {
+          const streamResp = await fetch(base + op.route, {
+            headers: {
+              'User-Agent': userAgent,
+              Accept: 'text/event-stream',
+              Authorization: 'Bearer ' + session.accessToken,
+            },
+            signal: streamController.signal,
+          });
+          const contentType = streamResp.headers.get('content-type') || '';
+          const reader = streamResp.body?.getReader();
+          const firstChunk = reader
+            ? await Promise.race([
+                reader.read().then((r) => new TextDecoder().decode(r.value || new Uint8Array())),
+                new Promise((resolve) => setTimeout(() => resolve(''), 3000)),
+              ])
+            : '';
+          streamController.abort();
+          check(
+            'Authenticated SSE GET ' + op.route,
+            streamResp.status === 200 &&
+              contentType.includes('text/event-stream') &&
+              firstChunk.includes('event: connected'),
+            'HTTP ' + streamResp.status,
+          );
+        } finally {
+          clearTimeout(streamTimer);
+          streamController.abort();
+        }
+        continue;
+      }
       const query = queryFixtures.get(op.route);
       const required = (op.definition.parameters || []).filter(
         (parameter) => parameter.in === 'query' && parameter.required,

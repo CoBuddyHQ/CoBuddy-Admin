@@ -137,6 +137,7 @@ async function main() {
       '/api',
       '/api/',
       '/api/health',
+      '/api/health/ready',
       '/api/auth/login',
       '/api/auth/refresh',
       '/api/auth/verify-2fa',

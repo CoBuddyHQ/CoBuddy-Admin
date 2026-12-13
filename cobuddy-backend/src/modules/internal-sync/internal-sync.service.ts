@@ -25,6 +25,7 @@ import { SyncUserReportDto } from './dto/sync-user-report.dto';
 import { SyncTicketDto, SyncTicketMessageDto } from './dto/sync-ticket.dto';
 import { SyncLegalConsentDto } from './dto/sync-legal-consent.dto';
 import { StopSessionLocationDto, SyncSessionLocationDto } from './dto/sync-session-location.dto';
+import { AcknowledgeViolationDto, SyncAppealDto } from './dto/sync-appeal.dto';
 import { randomUUID } from 'crypto';
 import { SessionsRealtimeService } from './sessions-realtime.service';
 
@@ -1878,6 +1879,200 @@ export class InternalSyncService {
       stopped: true,
       bookingId: booking.id,
       stoppedAt: stoppedAt.toISOString(),
+    };
+  }
+
+  async submitBanAppeal(dto: SyncAppealDto) {
+    const trimmedReason = String(dto.reason || '').trim();
+    if (trimmedReason.length < 5) {
+      throw new BadRequestException(
+        'Please provide a meaningful appeal reason (at least 5 characters).',
+      );
+    }
+    const combinedReason = dto.details?.trim()
+      ? `${trimmedReason}\n\nDetails: ${dto.details.trim()}`
+      : trimmedReason;
+
+    let ban = dto.banId
+      ? await this.prisma.userBan.findFirst({
+          where: { id: dto.banId, userId: dto.userId, userType: dto.userType },
+        })
+      : await this.prisma.userBan.findFirst({
+          where: { userId: dto.userId, userType: dto.userType, liftedAt: null },
+          orderBy: { startsAt: 'desc' },
+        });
+
+    if (!ban) {
+      const account =
+        dto.userType === 'CUSTOMER'
+          ? await this.prisma.customer.findUnique({
+              where: { id: dto.userId },
+              select: { id: true, status: true },
+            })
+          : await this.prisma.companion.findUnique({
+              where: { id: dto.userId },
+              select: { id: true, status: true },
+            });
+
+      if (account?.status === 'ACTIVE') {
+        throw new BadRequestException(
+          'Account is currently active and not eligible for a reactivation appeal.',
+        );
+      }
+
+      ban = await this.prisma.userBan.create({
+        data: {
+          userId: dto.userId,
+          userType: dto.userType,
+          reason: 'Account suspended or deactivated pending review',
+          duration: 'PERMANENT',
+          bannedById: 'system',
+        },
+      });
+    }
+
+    const existingPending = await this.prisma.userBanAppeal.findFirst({
+      where: {
+        banId: ban.id,
+        status: { in: ['OPEN', 'REVIEWING'] },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (existingPending) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'APPEAL_ALREADY_PENDING',
+        message: 'A reactivation appeal is already pending review.',
+        appealId: existingPending.id,
+        referenceCode: `APP-${existingPending.id.slice(0, 8).toUpperCase()}`,
+        status: existingPending.status,
+      });
+    }
+
+    const appeal = await this.prisma.userBanAppeal.create({
+      data: {
+        banId: ban.id,
+        appealReason: combinedReason,
+        status: 'OPEN',
+      },
+    });
+
+    return {
+      success: true,
+      appealId: appeal.id,
+      banId: ban.id,
+      referenceCode: `APP-${appeal.id.slice(0, 8).toUpperCase()}`,
+      status: appeal.status,
+      createdAt: appeal.createdAt.toISOString(),
+      message: 'Appeal submitted and queued for moderator review.',
+    };
+  }
+
+  async getAccountModerationState(userTypeRaw: string, userId: string) {
+    const userType = userTypeRaw.toUpperCase() === 'COMPANION' ? 'COMPANION' : 'CUSTOMER';
+    const [latestBan, latestReport] = await Promise.all([
+      this.prisma.userBan.findFirst({
+        where: { userId, userType },
+        orderBy: [{ startsAt: 'desc' }, { createdAt: 'desc' }],
+      }),
+      this.prisma.userReport.findFirst({
+        where: {
+          reportedUserId: userId,
+          reportedUserType: userType,
+          status: { in: ['INVESTIGATING', 'RESOLVED', 'ESCALATED'] },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const latestAppeal = latestBan
+      ? await this.prisma.userBanAppeal.findFirst({
+          where: { banId: latestBan.id },
+          orderBy: { createdAt: 'desc' },
+        })
+      : null;
+
+    const isBanned = Boolean(latestBan && !latestBan.liftedAt);
+    const reportNotes =
+      latestReport?.notes &&
+      typeof latestReport.notes === 'object' &&
+      !Array.isArray(latestReport.notes)
+        ? (latestReport.notes as Record<string, any>)
+        : {};
+
+    return {
+      userId,
+      userType,
+      isBanned,
+      activeBan: latestBan
+        ? {
+            id: latestBan.id,
+            reason: latestBan.reason,
+            duration: latestBan.duration,
+            startsAt: latestBan.startsAt.toISOString(),
+            endsAt: latestBan.endsAt ? latestBan.endsAt.toISOString() : null,
+            liftedAt: latestBan.liftedAt ? latestBan.liftedAt.toISOString() : null,
+            liftReason: latestBan.liftReason || null,
+          }
+        : null,
+      latestAppeal: latestAppeal
+        ? {
+            id: latestAppeal.id,
+            referenceCode: `APP-${latestAppeal.id.slice(0, 8).toUpperCase()}`,
+            status: latestAppeal.status,
+            appealReason: latestAppeal.appealReason,
+            reviewNote: latestAppeal.reviewNote || null,
+            createdAt: latestAppeal.createdAt.toISOString(),
+            reviewedAt: latestAppeal.reviewedAt ? latestAppeal.reviewedAt.toISOString() : null,
+          }
+        : null,
+      policyViolation: latestReport
+        ? {
+            id: latestReport.id,
+            referenceCode: latestReport.reportRef,
+            category: latestReport.categoryCode,
+            description: latestReport.description,
+            issuedAt: latestReport.createdAt.toISOString(),
+            acknowledged: Boolean(reportNotes.acknowledgedByUserAt),
+            acknowledgedAt: reportNotes.acknowledgedByUserAt || null,
+          }
+        : null,
+    };
+  }
+
+  async acknowledgePolicyViolation(dto: AcknowledgeViolationDto) {
+    const report = await this.prisma.userReport.findFirst({
+      where: {
+        id: dto.violationId,
+        reportedUserId: dto.userId,
+        reportedUserType: dto.userType,
+      },
+    });
+    if (!report) {
+      throw new NotFoundException('Assigned policy violation notice was not found.');
+    }
+
+    const acknowledgedAt = new Date().toISOString();
+    const existingNotes =
+      report.notes && typeof report.notes === 'object' && !Array.isArray(report.notes)
+        ? (report.notes as Record<string, any>)
+        : {};
+
+    await this.prisma.userReport.update({
+      where: { id: report.id },
+      data: {
+        notes: {
+          ...existingNotes,
+          acknowledgedByUserAt: acknowledgedAt,
+        },
+      },
+    });
+
+    return {
+      success: true,
+      violationId: report.id,
+      acknowledgedAt,
     };
   }
 }

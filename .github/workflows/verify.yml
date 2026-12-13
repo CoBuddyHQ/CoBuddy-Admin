@@ -74,6 +74,7 @@ jobs:
       JWT_REFRESH_SECRET: ci-only-refresh-key-not-for-deployment-123456
       JWT_MFA_SECRET: ci-only-mfa-key-not-for-deployment-123456
       ENCRYPTION_KEY_PII: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+      INTERNAL_SERVICE_SECRET: ci-only-internal-service-key-not-for-deployment-123456
       CORS_ORIGIN: http://localhost:3000
       FRONTEND_URL: http://localhost:3000
     steps:

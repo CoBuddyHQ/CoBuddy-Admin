@@ -59,13 +59,88 @@ export class OperationsApiService {
   }
 
   async listBookings(statuses: BookingStatus[], user: AuthStaffPayload) {
-    const data = await this.prisma.booking.findMany({
+    const rows = await this.prisma.booking.findMany({
       where: { ...this.bookingScope(user), status: { in: statuses } },
       include: bookingInclude,
       orderBy: { startTime: 'desc' },
       take: 500,
     });
-    return { data, message: 'Bookings fetched' };
+
+    const isLiveQuery = statuses.some((s) =>
+      ([BookingStatus.ARRIVING, BookingStatus.IN_PROGRESS, BookingStatus.EXTENDED] as BookingStatus[]).includes(s),
+    );
+
+    if (!isLiveQuery || rows.length === 0 || !this.prisma.sessionAuditLog?.findMany) {
+      return { data: rows, message: 'Bookings fetched' };
+    }
+
+    const bookingIds = rows.map((b) => b.id);
+    const logs = await this.prisma.sessionAuditLog.findMany({
+      where: {
+        bookingId: { in: bookingIds },
+        eventType: { in: ['LIVE_LOCATION_PING', 'LIVE_LOCATION_STOPPED'] },
+      },
+      orderBy: [{ timestamp: 'desc' }, { id: 'desc' }],
+    });
+
+    const latestByBooking = new Map<string, (typeof logs)[number]>();
+    for (const log of logs) {
+      if (!latestByBooking.has(log.bookingId)) {
+        latestByBooking.set(log.bookingId, log);
+      }
+    }
+
+    const nowMs = Date.now();
+    const enriched = rows.map((booking) => {
+      const log = latestByBooking.get(booking.id);
+      if (!log) {
+        return { ...booking, liveLocation: null };
+      }
+      const details =
+        log.details && typeof log.details === 'object'
+          ? (log.details as Record<string, any>)
+          : {};
+      if (log.eventType === 'LIVE_LOCATION_STOPPED' || details.consentGranted === false) {
+        return {
+          ...booking,
+          liveLocation: {
+            active: false,
+            consentGranted: false,
+            stoppedAt: log.timestamp.toISOString(),
+            reason: String(details.reason || 'stopped'),
+          },
+        };
+      }
+
+      const lat = Number(details.latitude);
+      const lng = Number(details.longitude);
+      if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
+        return { ...booking, liveLocation: null };
+      }
+
+      const ageMs = Math.max(0, nowMs - log.timestamp.getTime());
+      const ageSeconds = Math.floor(ageMs / 1000);
+      return {
+        ...booking,
+        liveLocation: {
+          active: true,
+          consentGranted: true,
+          latitude: lat,
+          longitude: lng,
+          accuracy:
+            typeof details.accuracy === 'number' && Number.isFinite(details.accuracy)
+              ? details.accuracy
+              : null,
+          provider: details.provider || null,
+          actorType: log.actorType || null,
+          updatedAt: log.timestamp.toISOString(),
+          ageSeconds,
+          isStale: ageSeconds > 45,
+        },
+      };
+    });
+
+    return { data: enriched, message: 'Bookings fetched' };
   }
 
   async flagLiveSession(bookingId: string, user: AuthStaffPayload) {

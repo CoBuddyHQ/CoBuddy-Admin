@@ -1,4 +1,10 @@
-import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   BookingStatus,
   Prisma,
@@ -16,6 +22,11 @@ import { SyncVerificationCaseDto } from './dto/sync-verification-case.dto';
 import { SyncCompanionApplicationDto } from './dto/sync-companion-application.dto';
 import { SyncUserReportDto } from './dto/sync-user-report.dto';
 import { SyncTicketDto, SyncTicketMessageDto } from './dto/sync-ticket.dto';
+import { SyncLegalConsentDto } from './dto/sync-legal-consent.dto';
+import {
+  StopSessionLocationDto,
+  SyncSessionLocationDto,
+} from './dto/sync-session-location.dto';
 import { randomUUID } from 'crypto';
 
 // Internal S2S mirrors cannot authenticate; this is a non-credential sentinel.
@@ -159,6 +170,34 @@ export class InternalSyncService {
             },
           },
         });
+        if (
+          (
+            [
+              BookingStatus.COMPLETED,
+              BookingStatus.CUSTOMER_CANCELLED,
+              BookingStatus.COMPANION_CANCELLED,
+              BookingStatus.COMPANION_EARLY_END,
+              BookingStatus.REJECTED_BY_COMPANION,
+              BookingStatus.NO_SHOW_CUSTOMER,
+              BookingStatus.NO_SHOW_COMPANION,
+              BookingStatus.ADMIN_CANCELLED,
+            ] as BookingStatus[]
+          ).includes(mappedStatus)
+        ) {
+          await this.prisma.sessionAuditLog.create({
+            data: {
+              bookingId: updated.id,
+              eventType: 'LIVE_LOCATION_STOPPED',
+              actorId: existingBooking.customerId,
+              actorType: 'SYSTEM',
+              details: {
+                consentGranted: false,
+                reason: `booking_${mappedStatus.toLowerCase()}`,
+                stoppedAt: new Date().toISOString(),
+              },
+            },
+          });
+        }
       } catch {
         // Non-blocking
       }
@@ -1320,5 +1359,276 @@ export class InternalSyncService {
       },
     });
     return { success: true, customerId: created.id };
+  }
+
+  async syncLegalConsent(dto: SyncLegalConsentDto) {
+    if (!dto?.userId?.trim()) {
+      throw new BadRequestException('A valid userId is required for legal consent sync.');
+    }
+    const userType = dto.userType === 'COMPANION' ? 'COMPANION' : 'CUSTOMER';
+    const published = await this.prisma.policyDocument.findMany({
+      where: { publishStatus: 'PUBLISHED' },
+      select: { id: true, docKey: true, version: true },
+    });
+
+    if (published.length === 0) {
+      return {
+        success: true,
+        alreadyAccepted: false,
+        savedCount: 0,
+        policies: [],
+        requestId: dto.requestId || null,
+        message: 'No published policy documents configured in Admin DB.',
+      };
+    }
+
+    const requested = Array.isArray(dto.policies) ? dto.policies.filter(Boolean) : [];
+    const targetPolicies: Array<{ id: string; docKey: string; version: string }> = [];
+
+    if (requested.length > 0) {
+      for (const item of requested) {
+        const match = published.find((p) => {
+          if (item.policyId && item.version) {
+            return p.id === item.policyId && p.version === item.version;
+          }
+          if (item.policyId) return p.id === item.policyId;
+          if (item.docKey && item.version) {
+            return p.docKey === item.docKey && p.version === item.version;
+          }
+          return false;
+        });
+        if (!match) {
+          throw new ConflictException(
+            `Policy ${item.docKey || item.policyId || 'document'} version ${item.version || 'unknown'} is not the currently published version.`,
+          );
+        }
+        if (!targetPolicies.some((t) => t.id === match.id)) {
+          targetPolicies.push(match);
+        }
+      }
+    } else {
+      targetPolicies.push(...published);
+    }
+
+    const ipAddress = (dto.ipAddress || 'unknown').trim().slice(0, 64);
+    const documentIds = targetPolicies.map((p) => p.id);
+
+    const existingConsents = await this.prisma.policyConsent.findMany({
+      where: {
+        userId: dto.userId,
+        userType,
+        documentId: { in: documentIds },
+      },
+      select: { documentId: true },
+    });
+    const existingSet = new Set(existingConsents.map((c) => c.documentId));
+    const missing = targetPolicies.filter((p) => !existingSet.has(p.id));
+
+    if (missing.length > 0) {
+      await this.prisma.policyConsent.createMany({
+        data: missing.map((p) => ({
+          documentId: p.id,
+          userId: dto.userId,
+          userType,
+          ipAddress,
+        })),
+        skipDuplicates: true,
+      });
+
+      await this.prisma.auditLog
+        .create({
+          data: {
+            adminId: 'system-s2s',
+            adminName: dto.userName?.trim() || `${userType} App`,
+            action: `${userType}_LEGAL_CONSENT_ACCEPTED`,
+            moduleAffected: 'policy-docs',
+            resourceType: 'PolicyConsent',
+            resourceId: dto.userId,
+            ipAddress: ipAddress === 'unknown' ? null : ipAddress,
+            userAgent: dto.userAgent?.slice(0, 255) || null,
+            details: JSON.stringify({
+              userType,
+              userId: dto.userId,
+              requestId: dto.requestId || null,
+              idempotencyKey: dto.idempotencyKey || null,
+              policies: missing.map((p) => ({
+                policyId: p.id,
+                docKey: p.docKey,
+                version: p.version,
+              })),
+            }).slice(0, 5000),
+          },
+        })
+        .catch(() => {});
+    }
+
+    return {
+      success: true,
+      alreadyAccepted: missing.length === 0,
+      savedCount: missing.length,
+      policies: targetPolicies.map((p) => ({
+        policyId: p.id,
+        docKey: p.docKey,
+        version: p.version,
+      })),
+      requestId: dto.requestId || null,
+    };
+  }
+
+  private assertLocationOwnership(
+    booking: { customerId: string; companionId: string | null },
+    userId?: string,
+    userType?: 'COMPANION' | 'CUSTOMER' | 'SYSTEM',
+  ) {
+    if (!userId || !userType || userType === 'SYSTEM') return;
+    if (userType === 'CUSTOMER' && booking.customerId !== userId) {
+      throw new BadRequestException('Customer does not own this booking.');
+    }
+    if (
+      userType === 'COMPANION' &&
+      booking.companionId &&
+      booking.companionId !== userId
+    ) {
+      throw new BadRequestException('Companion does not own this booking.');
+    }
+  }
+
+  async syncSessionLocation(dto: SyncSessionLocationDto) {
+    if (
+      !Number.isFinite(dto.latitude) ||
+      Math.abs(dto.latitude) > 90 ||
+      !Number.isFinite(dto.longitude) ||
+      Math.abs(dto.longitude) > 180
+    ) {
+      throw new BadRequestException('GPS coordinates are out of valid bounds.');
+    }
+    const recordedAt = new Date(dto.timestamp);
+    if (!Number.isFinite(recordedAt.getTime())) {
+      throw new BadRequestException('A valid ISO location timestamp is required.');
+    }
+
+    const booking = await this.prisma.booking.findFirst({
+      where: { OR: [{ id: dto.bookingId }, { bookingRef: dto.bookingId }] },
+      select: {
+        id: true,
+        bookingRef: true,
+        status: true,
+        customerId: true,
+        companionId: true,
+      },
+    });
+    if (!booking) {
+      throw new NotFoundException(`Booking ${dto.bookingId} not found.`);
+    }
+
+    this.assertLocationOwnership(booking, dto.userId, dto.userType);
+
+    if (
+      !(
+        [BookingStatus.ARRIVING, BookingStatus.IN_PROGRESS, BookingStatus.EXTENDED] as BookingStatus[]
+      ).includes(booking.status)
+    ) {
+      throw new ConflictException(
+        'Live location sharing is restricted to active bookings.',
+      );
+    }
+
+    if (!dto.consentGranted) {
+      return this.stopSessionLocation({
+        bookingId: booking.id,
+        userId: dto.userId,
+        userType: dto.userType,
+        reason: 'consent_revoked',
+      });
+    }
+
+    const latestEvent = await this.prisma.sessionAuditLog.findFirst({
+      where: {
+        bookingId: booking.id,
+        eventType: { in: ['LIVE_LOCATION_PING', 'LIVE_LOCATION_STOPPED'] },
+      },
+      orderBy: [{ timestamp: 'desc' }, { id: 'desc' }],
+    });
+
+    if (
+      latestEvent?.eventType === 'LIVE_LOCATION_PING' &&
+      latestEvent.timestamp &&
+      latestEvent.timestamp.getTime() >= recordedAt.getTime()
+    ) {
+      return {
+        success: true,
+        accepted: false,
+        reason: 'stale_or_out_of_order_ping',
+        bookingId: booking.id,
+      };
+    }
+
+    await this.prisma.sessionAuditLog.create({
+      data: {
+        bookingId: booking.id,
+        eventType: 'LIVE_LOCATION_PING',
+        actorId: dto.userId,
+        actorType: dto.userType,
+        timestamp: recordedAt,
+        details: {
+          latitude: dto.latitude,
+          longitude: dto.longitude,
+          accuracy: dto.accuracy ?? null,
+          provider: dto.provider ?? null,
+          consentGranted: true,
+          bookingRef: booking.bookingRef,
+        },
+      },
+    });
+
+    return {
+      success: true,
+      accepted: true,
+      bookingId: booking.id,
+      latitude: dto.latitude,
+      longitude: dto.longitude,
+      accuracy: dto.accuracy ?? null,
+      recordedAt: recordedAt.toISOString(),
+    };
+  }
+
+  async stopSessionLocation(dto: StopSessionLocationDto) {
+    const booking = await this.prisma.booking.findFirst({
+      where: { OR: [{ id: dto.bookingId }, { bookingRef: dto.bookingId }] },
+      select: {
+        id: true,
+        bookingRef: true,
+        customerId: true,
+        companionId: true,
+      },
+    });
+    if (!booking) {
+      throw new NotFoundException(`Booking ${dto.bookingId} not found.`);
+    }
+
+    this.assertLocationOwnership(booking, dto.userId, dto.userType);
+
+    const stoppedAt = new Date();
+    await this.prisma.sessionAuditLog.create({
+      data: {
+        bookingId: booking.id,
+        eventType: 'LIVE_LOCATION_STOPPED',
+        actorId: dto.userId || null,
+        actorType: dto.userType || 'SYSTEM',
+        timestamp: stoppedAt,
+        details: {
+          consentGranted: false,
+          reason: dto.reason || 'stopped_by_user',
+          stoppedAt: stoppedAt.toISOString(),
+        },
+      },
+    });
+
+    return {
+      success: true,
+      stopped: true,
+      bookingId: booking.id,
+      stoppedAt: stoppedAt.toISOString(),
+    };
   }
 }

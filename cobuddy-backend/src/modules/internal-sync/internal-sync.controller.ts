@@ -19,6 +19,11 @@ import { SyncUserReportDto } from './dto/sync-user-report.dto';
 import { SyncTicketDto, SyncTicketMessageDto } from './dto/sync-ticket.dto';
 import { SyncSosAlertDto } from './dto/sync-sos.dto';
 import { SyncDisputeDto } from './dto/sync-dispute.dto';
+import { SyncLegalConsentDto } from './dto/sync-legal-consent.dto';
+import {
+  StopSessionLocationDto,
+  SyncSessionLocationDto,
+} from './dto/sync-session-location.dto';
 
 @Controller('internal')
 export class InternalSyncController {
@@ -109,5 +114,29 @@ export class InternalSyncController {
   @HttpCode(HttpStatus.OK)
   async syncCustomer(@Body() dto: any) {
     return this.service.syncCustomer(dto);
+  }
+
+  @Post('legal-consents/sync')
+  @Public()
+  @UseGuards(InternalServiceGuard)
+  @HttpCode(HttpStatus.OK)
+  async syncLegalConsent(@Body() dto: SyncLegalConsentDto) {
+    return this.service.syncLegalConsent(dto);
+  }
+
+  @Post('sessions/location/sync')
+  @Public()
+  @UseGuards(InternalServiceGuard)
+  @HttpCode(HttpStatus.OK)
+  async syncSessionLocation(@Body() dto: SyncSessionLocationDto) {
+    return this.service.syncSessionLocation(dto);
+  }
+
+  @Post('sessions/location/stop')
+  @Public()
+  @UseGuards(InternalServiceGuard)
+  @HttpCode(HttpStatus.OK)
+  async stopSessionLocation(@Body() dto: StopSessionLocationDto) {
+    return this.service.stopSessionLocation(dto);
   }
 }

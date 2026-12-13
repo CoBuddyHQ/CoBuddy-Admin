@@ -85,10 +85,11 @@ export class CustomersService {
       '',
     );
     try {
-      await fetch(
+      const response = await fetch(
         `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(id)}/ban`,
         {
           method: 'POST',
+          signal: AbortSignal.timeout(5000),
           headers: {
             'Content-Type': 'application/json',
             'X-Internal-Service-Key':
@@ -102,6 +103,7 @@ export class CustomersService {
           }),
         },
       );
+      if (!response.ok) throw new Error(`Customer API returned HTTP ${response.status}`);
       this.logger.log(
         `Synced customer ${id} ban status (isBanned: ${isBanned}) to customer-backend`,
       );

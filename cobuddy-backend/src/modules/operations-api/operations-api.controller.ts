@@ -79,7 +79,7 @@ export class OperationsApiController {
     writeEvent('connected', { connectedAt: new Date().toISOString() });
 
     const unsubscribe = this.sessionsRealtime?.subscribe((event) => {
-      if (scopedCityIds && event.cityId && !scopedCityIds.includes(event.cityId)) {
+      if (scopedCityIds && (!event.cityId || !scopedCityIds.includes(event.cityId))) {
         return;
       }
       writeEvent('session.updated', event);

@@ -17,7 +17,18 @@ describe('Directory responses and wallet adjustments', () => {
     };
     const service = new CustomersService(db);
     await service.findOne('c');
-    await service.updateStatus('c', { status: 'SUSPENDED' });
+    const sync = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      await service.updateStatus('c', { status: 'SUSPENDED' });
+      expect(sync).toHaveBeenCalledWith(
+        expect.stringMatching(/\/customers\/c\/ban$/),
+        expect.objectContaining({ method: 'POST' }),
+      );
+    } finally {
+      sync.mockRestore();
+    }
     await service.updateVerificationStatus('c', { verificationStatus: 'VERIFIED' });
     expect(db.customer.findUnique.mock.calls[0][0].select).toMatchObject(CUSTOMER_PUBLIC_SELECT);
     for (const [query] of db.customer.update.mock.calls)

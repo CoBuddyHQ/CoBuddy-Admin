@@ -308,4 +308,14 @@ cd cobuddy-backend && npm test
 # Run frontend unit tests
 cd ../cobuddy-frontend && npm test
 ```
-* **Current Status**: **490 / 490 Admin backend tests passing (100%)**, **0 TypeScript errors**.
+* **Current Status**: **PR #9 merged to `main` (`a0b0154`)** — Admin Backend deploy & Verify CI checks succeeded.
+
+---
+
+## 10. Current Azure Deployment (December 2026)
+
+* **Azure Admin API**: `https://cobuddy-admin-api-avinash-dsa3bqfpeggfe8d0.indiasouthcentral-01.azurewebsites.net/api`
+* **Paired Backends**:
+  * Customer API: `https://cobuddy-customer-api-avinash-gshhhhfbdrf2dab4.indiasouthcentral-01.azurewebsites.net`
+  * Companion API: `https://cobuddy-companion-api-avinash-huhdawdkgjhedsgy.indiasouthcentral-01.azurewebsites.net`
+* **Admin Frontend (`cobuddy-frontend`)**: Set `NEXT_PUBLIC_API_URL` to the HTTPS Admin API URL ending in `/api` when deploying to Vercel.

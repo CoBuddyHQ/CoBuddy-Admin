@@ -196,3 +196,51 @@ test('SLA does not invent a resolution time for unmeasured historical tickets', 
   await page.goto('/support/sla-dashboard');
   await expect(page.getByText('Not measured')).toBeVisible();
 });
+test('event toggles ignore repeat clicks and unlock after an error', async ({ page }) => {
+  await configure(page);
+  const makeEvent = (id: string, title: string) => ({
+    id,
+    title,
+    description: 'Fixture event',
+    startDate: '2027-01-01',
+    endDate: '2027-01-03',
+    isActive: true,
+  });
+  const events = [makeEvent('first', 'First event'), makeEvent('second', 'Second event')];
+  const writes: string[] = [];
+  let rejectFirst = () => {};
+  const firstResponse = new Promise<void>((resolve) => {
+    rejectFirst = resolve;
+  });
+  await page.route('**/api/discovery/events', (route) => route.fulfill({ json: { data: events } }));
+  await page.route('**/api/discovery/events/*/active', async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    writes.push(id);
+    if (id === 'first' && writes.filter((value) => value === id).length === 1) {
+      await firstResponse;
+      return route.fulfill({ status: 503, json: { error: { message: 'Temporary outage' } } });
+    }
+    const event = events.find((item) => item.id === id)!;
+    event.isActive = route.request().postDataJSON().active;
+    return route.fulfill({ json: { data: event } });
+  });
+
+  await page.goto('/discovery/events');
+  const first = page.getByRole('button', { name: 'Deactivate Event', exact: true }).first();
+  // Both events arrive before React can render the pending button state.
+  await first.evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(page.getByRole('button', { name: 'Updating...', exact: true })).toBeDisabled();
+  await expect.poll(() => writes).toEqual(['first']);
+  rejectFirst();
+  await expect(first).toBeEnabled();
+  await first.click();
+  await expect(page.getByRole('button', { name: 'Activate Event', exact: true })).toHaveCount(1);
+  expect(writes).toEqual(['first', 'first']);
+
+  await page.getByRole('button', { name: 'Deactivate Event', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Activate Event', exact: true })).toHaveCount(2);
+  expect(writes).toEqual(['first', 'first', 'second']);
+});

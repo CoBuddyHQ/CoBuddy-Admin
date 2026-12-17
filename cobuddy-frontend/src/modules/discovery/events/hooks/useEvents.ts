@@ -36,5 +36,7 @@ export const useEvents = () => {
     createEvent: createMutation.mutateAsync,
     isCreating: createMutation.isPending,
     toggleEvent: toggleMutation.mutate,
+    isToggling: toggleMutation.isPending,
+    togglingEventId: toggleMutation.isPending ? (toggleMutation.variables?.id ?? null) : null,
   };
 };

@@ -21,33 +21,44 @@ import { CalendarDays, PauseCircle, PlayCircle } from 'lucide-react';
 import { CityPicker } from '@/components/ui/city-picker';
 
 export default function EventsPage() {
-  const { events, isLoading, createEvent, isCreating, toggleEvent } = useEvents();
+  const { events, isLoading, createEvent, isCreating, toggleEvent, togglingEventId } = useEvents();
   const [isOpen, setIsOpen] = useState(false);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [formData, setFormData] = useState({
     cityId: '',
     title: '',
     description: '',
+    imageUrl: '',
     linkedCategory: '',
     startDate: '',
     endDate: '',
   });
+  const isValidHttpUrl = (value: string) => /^https?:\/\//i.test(value.trim());
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await createEvent(formData);
-    } catch {
-      return;
-    }
-    setIsOpen(false);
+  const resetForm = () =>
     setFormData({
       cityId: '',
       title: '',
       description: '',
+      imageUrl: '',
       linkedCategory: '',
       startDate: '',
       endDate: '',
     });
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedImageUrl = formData.imageUrl.trim();
+    try {
+      await createEvent({
+        ...formData,
+        imageUrl: trimmedImageUrl && isValidHttpUrl(trimmedImageUrl) ? trimmedImageUrl : undefined,
+      });
+    } catch {
+      return;
+    }
+    setIsOpen(false);
+    resetForm();
   };
 
   return (
@@ -67,10 +78,22 @@ export default function EventsPage() {
               key={evt.id}
               className={`flex flex-col ${evt.isActive ? 'border-primary' : 'opacity-70'}`}
             >
-              <div className="h-32 bg-muted flex items-center justify-center rounded-t-md border-b relative">
-                <span className="text-muted-foreground text-sm flex items-center gap-2">
-                  <CalendarDays className="w-5 h-5" /> Banner Image Placeholder
-                </span>
+              <div className="h-36 bg-muted flex items-center justify-center rounded-t-md border-b relative overflow-hidden">
+                {evt.imageUrl && isValidHttpUrl(evt.imageUrl) && !brokenImages[evt.id] ? (
+                  <img
+                    src={evt.imageUrl}
+                    alt={`${evt.title} banner`}
+                    className="w-full h-full object-cover"
+                    onError={() => setBrokenImages((prev) => ({ ...prev, [evt.id]: true }))}
+                  />
+                ) : (
+                  <span className="text-muted-foreground text-sm flex items-center gap-2 px-3 text-center">
+                    <CalendarDays className="w-5 h-5 shrink-0" />
+                    {evt.imageUrl && brokenImages[evt.id]
+                      ? 'Banner failed to load'
+                      : 'No banner image uploaded'}
+                  </span>
+                )}
                 <Badge
                   variant={evt.isActive ? 'default' : 'secondary'}
                   className="absolute top-2 right-2"
@@ -97,15 +120,25 @@ export default function EventsPage() {
               <CardFooter className="pt-0 justify-end">
                 <Button
                   variant={evt.isActive ? 'outline' : 'default'}
-                  onClick={() => toggleEvent({ id: evt.id, active: !evt.isActive })}
+                  disabled={togglingEventId === evt.id}
+                  onClick={() => {
+                    if (togglingEventId === evt.id) return;
+                    toggleEvent({ id: evt.id, active: !evt.isActive });
+                  }}
                   className="w-full"
                 >
-                  {evt.isActive ? (
-                    <PauseCircle className="w-4 h-4 mr-2" />
+                  {togglingEventId === evt.id ? (
+                    'Updating...'
                   ) : (
-                    <PlayCircle className="w-4 h-4 mr-2" />
+                    <>
+                      {evt.isActive ? (
+                        <PauseCircle className="w-4 h-4 mr-2" />
+                      ) : (
+                        <PlayCircle className="w-4 h-4 mr-2" />
+                      )}
+                      {evt.isActive ? 'Deactivate Event' : 'Activate Event'}
+                    </>
                   )}
-                  {evt.isActive ? 'Deactivate Event' : 'Activate Event'}
                 </Button>
               </CardFooter>
             </Card>
@@ -118,14 +151,7 @@ export default function EventsPage() {
         onOpenChange={(open) => {
           setIsOpen(open);
           if (!open) {
-            setFormData({
-              cityId: '',
-              title: '',
-              description: '',
-              linkedCategory: '',
-              startDate: '',
-              endDate: '',
-            });
+            resetForm();
           }
         }}
       >
@@ -135,15 +161,16 @@ export default function EventsPage() {
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4 pt-4">
             <div className="space-y-2">
-              <Label>City</Label>
+              <Label htmlFor="event-city">City</Label>
               <CityPicker
                 value={formData.cityId}
                 onChange={(cityId) => setFormData((p) => ({ ...p, cityId }))}
               />
             </div>
             <div className="space-y-2">
-              <Label>Event Title</Label>
+              <Label htmlFor="event-title">Event Title</Label>
               <Input
+                id="event-title"
                 placeholder="e.g. Valentine's Week"
                 value={formData.title}
                 onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))}
@@ -151,8 +178,9 @@ export default function EventsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Description</Label>
+              <Label htmlFor="event-description">Description</Label>
               <Textarea
+                id="event-description"
                 placeholder="Short description for the banner..."
                 value={formData.description}
                 onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))}
@@ -160,8 +188,32 @@ export default function EventsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Linked Category (Optional)</Label>
+              <Label htmlFor="event-banner-url">Banner Image URL (Optional)</Label>
               <Input
+                id="event-banner-url"
+                type="url"
+                placeholder="https://example.com/banner.jpg"
+                value={formData.imageUrl}
+                onChange={(e) => setFormData((p) => ({ ...p, imageUrl: e.target.value }))}
+              />
+              {formData.imageUrl.trim() && isValidHttpUrl(formData.imageUrl) ? (
+                <div className="h-24 rounded-md border overflow-hidden bg-muted">
+                  <img
+                    src={formData.imageUrl.trim()}
+                    alt="Event banner preview"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Paste an HTTPS banner URL to preview it before creating.
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="event-linked-category">Linked Category (Optional)</Label>
+              <Input
+                id="event-linked-category"
                 placeholder="e.g. Dinner Dates"
                 value={formData.linkedCategory}
                 onChange={(e) => setFormData((p) => ({ ...p, linkedCategory: e.target.value }))}
@@ -170,8 +222,9 @@ export default function EventsPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Start Date</Label>
+                <Label htmlFor="event-start-date">Start Date</Label>
                 <Input
+                  id="event-start-date"
                   type="date"
                   value={formData.startDate}
                   onChange={(e) => setFormData((p) => ({ ...p, startDate: e.target.value }))}
@@ -179,8 +232,9 @@ export default function EventsPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>End Date</Label>
+                <Label htmlFor="event-end-date">End Date</Label>
                 <Input
+                  id="event-end-date"
                   type="date"
                   value={formData.endDate}
                   onChange={(e) => setFormData((p) => ({ ...p, endDate: e.target.value }))}

@@ -319,3 +319,12 @@ cd ../cobuddy-frontend && npm test
   * Customer API: `https://cobuddy-customer-api-avinash-gshhhhfbdrf2dab4.indiasouthcentral-01.azurewebsites.net`
   * Companion API: `https://cobuddy-companion-api-avinash-huhdawdkgjhedsgy.indiasouthcentral-01.azurewebsites.net`
 * **Admin Frontend (`cobuddy-frontend`)**: Set `NEXT_PUBLIC_API_URL` to the HTTPS Admin API URL ending in `/api` when deploying to Vercel.
+
+---
+
+## 11. December 17, 2026 Update — Events Banner, Click Safety, Login & KYC Queue
+
+* **Events Page (`discovery/events`)**: Now renders uploaded `imageUrl` banners with error fallback, adds a Banner Image URL input + live preview in Create Event, prevents duplicate toggle requests by disabling the button and showing `Updating...` while pending, and connects all dialog labels with `htmlFor`/`id`.
+* **Login Mobile UX (`/login`)**: Enlarged touch targets for `Forgot password?` (`min-h-[44px]`), `Sign In` / `Verify & Sign In` (`min-h-[48px]`), and `Use another account` (`min-h-[44px]`).
+* **KYC Queue (`VerificationQueueTable`)**: Added a dedicated `Reason / Next Action` column explaining exact missing/failed checks and reviewer next steps.
+* **Privacy & Internal Sync**: Updated evidence privacy mask (`EvidenceViewer`) and internal sync alignment (`internal-sync.service.ts`).

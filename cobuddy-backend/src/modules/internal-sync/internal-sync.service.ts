@@ -140,6 +140,33 @@ export class InternalSyncService {
     throw new BadRequestException('Unsupported source booking status');
   }
 
+  private async assertUniqueMirrorPhone(
+    model: 'customer' | 'companion',
+    phone: string,
+    expectedId: string,
+    context: string,
+  ): Promise<void> {
+    const existingByPhone =
+      model === 'customer'
+        ? await this.prisma.customer?.findUnique?.({
+            where: { phone },
+            select: { id: true },
+          })
+        : await this.prisma.companion?.findUnique?.({
+            where: { phone },
+            select: { id: true },
+          });
+    if (existingByPhone && existingByPhone.id !== expectedId) {
+      const roleLabel = model === 'customer' ? 'Customer' : 'Companion';
+      this.logger.warn(
+        `[Admin S2S Sync] ${roleLabel} phone conflict during ${context} (incoming=${expectedId}, existing=${existingByPhone.id}).`,
+      );
+      throw new ConflictException(
+        `${roleLabel} phone is already mapped to a different Admin mirror ID; reconcile identity before syncing.`,
+      );
+    }
+  }
+
   private async refreshParticipantMirrorNames(
     customerId?: string | null,
     companionId?: string | null,
@@ -444,11 +471,18 @@ export class InternalSyncService {
     // Create mirrors only from actual source identity data.
     let customer = existingCustomer;
     if (!customer) {
+      const customerPhone = dto.customerPhone!.trim();
+      await this.assertUniqueMirrorPhone(
+        'customer',
+        customerPhone,
+        dto.customerId,
+        `syncBooking:${dto.bookingId}`,
+      );
       customer = await this.prisma.customer.create({
         data: {
           id: dto.customerId,
           name: dto.customerName!.trim(),
-          phone: dto.customerPhone!.trim(),
+          phone: customerPhone,
           passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
           status: 'ACTIVE',
           verificationStatus: UserVerificationStatus.PENDING,
@@ -465,11 +499,18 @@ export class InternalSyncService {
     // 3. Resolve or upsert Companion (ensure real name and phone)
     let companion = existingCompanion;
     if (!companion) {
+      const companionPhone = dto.companionPhone!.trim();
+      await this.assertUniqueMirrorPhone(
+        'companion',
+        companionPhone,
+        dto.companionId,
+        `syncBooking:${dto.bookingId}`,
+      );
       companion = await this.prisma.companion.create({
         data: {
           id: dto.companionId,
           name: dto.companionName!.trim(),
-          phone: dto.companionPhone!.trim(),
+          phone: companionPhone,
           passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
           gender: 'UNSPECIFIED',
           status: 'ACTIVE',
@@ -657,7 +698,7 @@ export class InternalSyncService {
     if (!['CUSTOMER', 'COMPANION'].includes(dto.applicantType)) {
       throw new BadRequestException('Applicant type must be CUSTOMER or COMPANION.');
     }
-    if (!dto.documentType?.trim() || !dto.idDocumentUrl?.trim() || !dto.selfieUrl?.trim()) {
+    if (!dto.documentType?.trim() || !dto.selfieUrl?.trim()) {
       throw new BadRequestException(
         'Real document type, document URL, and selfie URL are required.',
       );
@@ -675,11 +716,18 @@ export class InternalSyncService {
             'Real companion name and phone are required for a new verification applicant.',
           );
         }
+        const companionPhone = dto.applicantPhone!.trim();
+        await this.assertUniqueMirrorPhone(
+          'companion',
+          companionPhone,
+          dto.applicantId,
+          'syncVerificationCase',
+        );
         await this.prisma.companion.create({
           data: {
             id: dto.applicantId,
             name: dto.applicantName.trim(),
-            phone: dto.applicantPhone.trim(),
+            phone: companionPhone,
             passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
             gender: 'UNSPECIFIED',
             status: 'ACTIVE',
@@ -703,11 +751,18 @@ export class InternalSyncService {
             'Real customer name and phone are required for a new verification applicant.',
           );
         }
+        const customerPhone = dto.applicantPhone!.trim();
+        await this.assertUniqueMirrorPhone(
+          'customer',
+          customerPhone,
+          dto.applicantId,
+          'syncVerificationCase',
+        );
         await this.prisma.customer.create({
           data: {
             id: dto.applicantId,
             name: dto.applicantName.trim(),
-            phone: dto.applicantPhone.trim(),
+            phone: customerPhone,
             passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
             status: 'ACTIVE',
             verificationStatus: UserVerificationStatus.PENDING,
@@ -723,7 +778,7 @@ export class InternalSyncService {
       where: { caseRef },
       update: {
         documentType: dto.documentType,
-        idDocumentUrl: dto.idDocumentUrl,
+        idDocumentUrl: dto.idDocumentUrl?.trim() || '',
         selfieUrl: dto.selfieUrl,
         backgroundDeclarationUrl: dto.backgroundDeclarationUrl || null,
         status: VerificationStatus.PENDING_MANUAL_REVIEW,
@@ -734,7 +789,7 @@ export class InternalSyncService {
         applicantId: dto.applicantId,
         applicantType: dto.applicantType as VerificationApplicantType,
         documentType: dto.documentType,
-        idDocumentUrl: dto.idDocumentUrl,
+        idDocumentUrl: dto.idDocumentUrl?.trim() || '',
         selfieUrl: dto.selfieUrl,
         backgroundDeclarationUrl: dto.backgroundDeclarationUrl || null,
         status: VerificationStatus.PENDING_MANUAL_REVIEW,
@@ -1548,11 +1603,13 @@ export class InternalSyncService {
       return { success: false, message: 'No active city configured in Admin DB' };
     }
 
+    const customerPhone = dto.phone.trim();
+    await this.assertUniqueMirrorPhone('customer', customerPhone, dto.id, 'syncCustomer');
     const created = await this.prisma.customer.create({
       data: {
         id: dto.id,
         name: dto.name?.trim() || 'CoBuddy Member',
-        phone: dto.phone.trim(),
+        phone: customerPhone,
         ...(dto.email?.trim() ? { email: dto.email.trim() } : {}),
         passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
         status: 'ACTIVE',
@@ -1598,11 +1655,13 @@ export class InternalSyncService {
       return { success: false, message: 'No active city configured in Admin DB' };
     }
 
+    const companionPhone = dto.phone.trim();
+    await this.assertUniqueMirrorPhone('companion', companionPhone, dto.id, 'syncCompanion');
     const created = await this.prisma.companion.create({
       data: {
         id: dto.id,
         name: dto.name?.trim() || 'Companion',
-        phone: dto.phone.trim(),
+        phone: companionPhone,
         passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
         gender: 'UNSPECIFIED',
         status: 'ACTIVE',

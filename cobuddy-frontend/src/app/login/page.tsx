@@ -180,13 +180,17 @@ export default function LoginPage() {
                 <Button
                   type="button"
                   variant="link"
-                  className="h-auto p-0 text-sm"
+                  className="min-h-[44px] px-2 text-sm inline-flex items-center"
                   onClick={() => router.push('/forgot-password')}
                 >
                   Forgot password?
                 </Button>
               </div>
-              <Button type="submit" className="w-full" disabled={submitting || !isHydrated}>
+              <Button
+                type="submit"
+                className="w-full min-h-[48px] text-base"
+                disabled={submitting || !isHydrated}
+              >
                 {submitting ? 'Signing in...' : 'Sign In'}
               </Button>
             </form>
@@ -210,13 +214,13 @@ export default function LoginPage() {
                   required
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={submitting}>
+              <Button type="submit" className="w-full min-h-[48px] text-base" disabled={submitting}>
                 {submitting ? 'Verifying...' : 'Verify & Sign In'}
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                className="w-full"
+                className="w-full min-h-[44px]"
                 disabled={submitting}
                 onClick={resetMfa}
               >

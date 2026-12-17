@@ -382,3 +382,56 @@ describe('legal consent synchronization and audit trail', () => {
     expect(prisma.policyConsent.createMany).not.toHaveBeenCalled();
   });
 });
+
+describe('mirror phone collision guard', () => {
+  it('throws clear ConflictException without creating a duplicate customer or leaking phone', async () => {
+    const prisma: any = {
+      booking: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
+      city: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'city-1',
+          cityCode: 'BLR',
+          name: { en: 'Bengaluru' },
+          active: true,
+        }),
+      },
+      customer: {
+        findUnique: jest.fn().mockImplementation(({ where }: any) => {
+          if (where.id) return Promise.resolve(null);
+          if (where.phone) return Promise.resolve({ id: 'old-cust-id' });
+          return Promise.resolve(null);
+        }),
+        create: jest.fn(),
+      },
+      companion: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'comp-1', name: 'Companion One' }),
+        create: jest.fn(),
+      },
+    };
+    const service = new InternalSyncService(prisma);
+
+    await expect(
+      service.syncBooking({
+        bookingId: 'bk-collision-1',
+        customerId: 'new-cust-id',
+        customerName: 'New Test Customer',
+        customerPhone: '+919999900001',
+        companionId: 'comp-1',
+        cityId: 'city-1',
+        activityName: 'Coffee Meetup',
+        venueName: 'Cafe One',
+        startTime: '2026-11-01T10:00:00.000Z',
+        endTime: '2026-11-01T12:00:00.000Z',
+        durationMins: 120,
+        status: 'pending',
+        bookingAmount: 100,
+        platformFeeAmount: 20,
+        companionNetAmount: 80,
+        paymentStatus: 'pending',
+      }),
+    ).rejects.toThrow('Customer phone is already mapped to a different Admin mirror ID');
+
+    expect(prisma.customer.create).not.toHaveBeenCalled();
+    expect(prisma.booking.upsert).not.toHaveBeenCalled();
+  });
+});

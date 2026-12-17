@@ -1,3 +1,7 @@
+'use client';
+
+import { useState } from 'react';
+
 interface Props {
   idUrl: string;
   selfieUrl: string;
@@ -7,6 +11,8 @@ interface Props {
 }
 
 export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid }: Props) {
+  const [selfieRevealed, setSelfieRevealed] = useState(false);
+
   return (
     <div className="space-y-4">
       <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wider">
@@ -15,15 +21,42 @@ export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <p className="text-sm font-medium">ID Document</p>
-          <div className="aspect-[4/3] bg-muted rounded-md overflow-hidden border relative">
-            <img src={idUrl} alt="ID Document" className="object-contain w-full h-full" />
+          <p className="text-sm font-medium">ID Verification</p>
+          <div className="aspect-[4/3] bg-muted rounded-md overflow-hidden border relative flex items-center justify-center">
+            {idUrl ? (
+              <img src={idUrl} alt="ID Document" className="object-contain w-full h-full" />
+            ) : (
+              <p className="text-xs text-muted-foreground text-center px-3">
+                Verified via provider check (no document image stored).
+              </p>
+            )}
           </div>
         </div>
         <div className="space-y-2">
-          <p className="text-sm font-medium">Selfie</p>
-          <div className="aspect-[3/4] bg-muted rounded-md overflow-hidden border relative">
-            <img src={selfieUrl} alt="Selfie" className="object-contain w-full h-full" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium">Private Live Selfie</p>
+            <button
+              type="button"
+              onClick={() => setSelfieRevealed((prev) => !prev)}
+              className="text-xs font-medium text-primary underline"
+            >
+              {selfieRevealed ? 'Hide' : 'Reveal'}
+            </button>
+          </div>
+          <div className="aspect-[3/4] bg-muted rounded-md overflow-hidden border relative flex items-center justify-center">
+            {selfieRevealed && selfieUrl ? (
+              <img
+                src={selfieUrl}
+                alt="Private Live Selfie"
+                className="object-contain w-full h-full"
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground text-center px-3">
+                {selfieUrl
+                  ? 'Hidden by default for privacy. Click Reveal for authorized review.'
+                  : 'No live selfie submitted yet.'}
+              </p>
+            )}
           </div>
         </div>
       </div>

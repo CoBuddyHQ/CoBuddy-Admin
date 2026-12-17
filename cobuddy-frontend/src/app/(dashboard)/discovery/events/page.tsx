@@ -21,7 +21,7 @@ import { CalendarDays, PauseCircle, PlayCircle } from 'lucide-react';
 import { CityPicker } from '@/components/ui/city-picker';
 
 export default function EventsPage() {
-  const { events, isLoading, createEvent, isCreating, toggleEvent, togglingEventId } = useEvents();
+  const { events, isLoading, createEvent, isCreating, toggleEvent, togglingEventIds } = useEvents();
   const [isOpen, setIsOpen] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [formData, setFormData] = useState({
@@ -120,14 +120,14 @@ export default function EventsPage() {
               <CardFooter className="pt-0 justify-end">
                 <Button
                   variant={evt.isActive ? 'outline' : 'default'}
-                  disabled={togglingEventId === evt.id}
+                  disabled={togglingEventIds.has(evt.id)}
                   onClick={() => {
-                    if (togglingEventId === evt.id) return;
+                    if (togglingEventIds.has(evt.id)) return;
                     toggleEvent({ id: evt.id, active: !evt.isActive });
                   }}
                   className="w-full"
                 >
-                  {togglingEventId === evt.id ? (
+                  {togglingEventIds.has(evt.id) ? (
                     'Updating...'
                   ) : (
                     <>

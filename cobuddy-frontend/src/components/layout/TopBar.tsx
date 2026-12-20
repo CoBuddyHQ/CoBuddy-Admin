@@ -1,9 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import { Bell, Search, User as UserIcon } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useStaffNotifications } from '@/modules/system/staff-notifications/hooks/useStaffNotifications';
 import { authApi } from '@/lib/api/client';
+import { CommandPalette } from '@/components/layout/CommandPalette';
 import Link from 'next/link';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -25,6 +27,7 @@ export function TopBar() {
   const { user, logout } = useAuthStore();
   const { setTheme, theme } = useTheme();
   const { notifications } = useStaffNotifications();
+  const [commandOpen, setCommandOpen] = useState(false);
 
   const handleLogout = async () => {
     const refreshToken = localStorage.getItem('admin_refresh_token');
@@ -42,18 +45,32 @@ export function TopBar() {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 sm:gap-4 border-b bg-card px-3 sm:px-6">
-      <div className="flex flex-1 items-center gap-4">
+      <div className="flex flex-1 items-center gap-2 sm:gap-4">
         <Button
           variant="outline"
-          className="w-full max-w-sm justify-start text-muted-foreground hidden md:flex"
-          onClick={() =>
-            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
-          }
+          className="w-full max-w-sm justify-between text-muted-foreground hidden md:flex"
+          onClick={() => setCommandOpen(true)}
+          aria-label="Open quick navigation search"
         >
-          <Search className="mr-2 h-4 w-4" />
-          <span>Search (Cmd+K)...</span>
+          <span className="flex items-center">
+            <Search className="mr-2 h-4 w-4" />
+            <span>Search pages &amp; actions...</span>
+          </span>
+          <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+            Ctrl+K
+          </kbd>
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="md:hidden"
+          onClick={() => setCommandOpen(true)}
+          aria-label="Open quick navigation search"
+        >
+          <Search className="h-5 w-5" />
         </Button>
       </div>
+      <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
 
       <div className="flex items-center gap-4">
         <Button

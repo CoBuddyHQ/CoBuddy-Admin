@@ -82,8 +82,8 @@ function getRowStatusBadgeClass(status: string, viewGroup: string): string {
 
 export default function ActiveSessionsPage() {
   const user = useAuthStore((state) => state.user);
-  const canViewSessions = user ? hasPermission(user.roles, 'ops.activeSessions') : true;
-  const canEndSessions = user ? hasPermission(user.roles, 'ops.activeSessions') : false;
+  const canViewSessions = user ? hasPermission(user.roles, 'active-sessions') : true;
+  const canEndSessions = user ? hasPermission(user.roles, 'active-sessions') : false;
 
   const [view, setView] = useState<SessionViewTab>('active');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');

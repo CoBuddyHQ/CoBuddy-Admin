@@ -256,7 +256,7 @@ test('inbox limits requests by role and recovers an unavailable queue', async ({
   await page.route('**/api/verification/cases?**', (route) =>
     route.fulfill({ json: failed ? { data: [] } : { data: [], meta: { totalItems: 23 } } }),
   );
-  await page.goto('/');
+  await page.goto('/inbox');
   await expect(page.getByRole('heading', { name: 'Request inbox' })).toBeVisible();
   await expect(page.getByText('12', { exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toBeVisible();

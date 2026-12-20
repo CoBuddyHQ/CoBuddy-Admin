@@ -105,5 +105,17 @@ export const useStaffNotifications = () => {
     verificationMeta,
   ]);
 
-  return { notifications };
+  const counts = useMemo(
+    () => ({
+      sos: canSos ? sosAlerts.filter((a) => a.status === 'ACTIVE').length : 0,
+      tickets: canTickets
+        ? tickets.filter((t) => t.status !== 'RESOLVED' && t.status !== 'CLOSED').length
+        : 0,
+      sla: canSla ? slaAlerts.filter((a: any) => a.status === 'BREACHED').length : 0,
+      verification: canVerification ? (verificationMeta?.totalItems ?? 0) : 0,
+    }),
+    [canSos, canTickets, canSla, canVerification, sosAlerts, tickets, slaAlerts, verificationMeta],
+  );
+
+  return { notifications, counts };
 };

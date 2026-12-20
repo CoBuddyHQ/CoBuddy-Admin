@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -22,6 +23,8 @@ import { COMPANION_PUBLIC_SELECT } from '@/common/public-selects';
 
 @Injectable()
 export class CompanionApplicationsService {
+  private readonly logger = new Logger(CompanionApplicationsService.name);
+
   constructor(private prisma: PrismaService) {}
 
   private async enrich(applications: CompanionApplication[]) {
@@ -353,27 +356,39 @@ export class CompanionApplicationsService {
 
     const targetCompanionId = application.companionId || result.companion.id;
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
+    let companionSynced = false;
     if (targetCompanionId && internalSecret) {
       const companionApiUrl = (
         process.env.COMPANION_API_URL || 'http://companion-backend:4001'
       ).replace(/\/+$/, '');
-      fetch(
-        `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(targetCompanionId)}/verification-decision`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key': internalSecret,
+      try {
+        const res = await fetch(
+          `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(targetCompanionId)}/verification-decision`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ status: 'approved', reason: notes }),
+            signal: AbortSignal.timeout(12000),
           },
-          body: JSON.stringify({ status: 'approved', reason: notes }),
-          signal: AbortSignal.timeout(12000),
-        },
-      ).catch(() => {});
+        );
+        companionSynced = res.ok;
+        if (!res.ok) {
+          this.logger.warn(`Companion approval sync failed for ${targetCompanionId}: HTTP ${res.status}`);
+        }
+      } catch (err: any) {
+        this.logger.warn(`Companion approval sync error for ${targetCompanionId}: ${err?.message || 'unknown error'}`);
+      }
     }
 
     return {
       data: result,
-      message: 'Application approved. Companion account and wallet created.',
+      companionSynced,
+      message: companionSynced
+        ? 'Application approved. Companion account and wallet created.'
+        : 'Application approved in Admin, but live sync to Companion API did not complete — retry sync if app stays Under Review.',
     };
   }
 
@@ -397,25 +412,40 @@ export class CompanionApplicationsService {
 
     const targetCompanionId = application.companionId;
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
+    let companionSynced = false;
     if (targetCompanionId && internalSecret) {
       const companionApiUrl = (
         process.env.COMPANION_API_URL || 'http://companion-backend:4001'
       ).replace(/\/+$/, '');
-      fetch(
-        `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(targetCompanionId)}/verification-decision`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key': internalSecret,
+      try {
+        const res = await fetch(
+          `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(targetCompanionId)}/verification-decision`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({ status: 'rejected', reason: dto.reason }),
+            signal: AbortSignal.timeout(12000),
           },
-          body: JSON.stringify({ status: 'rejected', reason: dto.reason }),
-          signal: AbortSignal.timeout(12000),
-        },
-      ).catch(() => {});
+        );
+        companionSynced = res.ok;
+        if (!res.ok) {
+          this.logger.warn(`Companion rejection sync failed for ${targetCompanionId}: HTTP ${res.status}`);
+        }
+      } catch (err: any) {
+        this.logger.warn(`Companion rejection sync error for ${targetCompanionId}: ${err?.message || 'unknown error'}`);
+      }
     }
 
-    return { ...(await this.findOne(id, admin)), message: 'Application rejected' };
+    return {
+      ...(await this.findOne(id, admin)),
+      companionSynced,
+      message: companionSynced
+        ? 'Application rejected'
+        : 'Application rejected in Admin, but live sync to Companion API did not complete.',
+    };
   }
 
   async addNote(id: string, dto: AddApplicationNoteDto, admin: AuthStaffPayload) {

@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, CheckCircle } from 'lucide-react';
 
 export default function ReconciliationPage() {
-  const { records, isLoading, updateStatus } = useReconciliation();
+  const { records, isLoading, updateStatus, isUpdating } = useReconciliation() as ReturnType<typeof useReconciliation> & { isUpdating?: boolean };
 
   if (isLoading) return <div className="">Loading...</div>;
 
@@ -24,15 +24,22 @@ export default function ReconciliationPage() {
     <div className="space-y-6">
       <PageHeader
         title="Payment Gateway Reconciliation"
-        description="Monitor internal ledger records against Razorpay settlements and handle mismatches."
+        description="Monitor internal ledger records against Razorpay settlements, gateway fees/GST, and amount mismatches."
       />
 
       <Card>
         <CardHeader>
           <CardTitle>Reconciliation Ledger</CardTitle>
-          <CardDescription>Resolve failed webhooks and amount mismatches.</CardDescription>
+          <CardDescription>
+            Compare internal ledger totals with Razorpay settlement amounts. Gateway fee/GST line-items appear once reported by Razorpay settlement data (never estimated).
+          </CardDescription>
         </CardHeader>
         <CardContent>
+          {records.length === 0 ? (
+            <div className="py-10 text-center text-sm text-muted-foreground">
+              No reconciliation records yet. Records appear here once payment gateway settlements sync.
+            </div>
+          ) : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -40,20 +47,27 @@ export default function ReconciliationPage() {
                 <TableHead>Internal TXN</TableHead>
                 <TableHead>Internal Amount</TableHead>
                 <TableHead>Gateway Amount</TableHead>
+                <TableHead>Difference / Fee</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Mismatch Details</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {records.map((record) => (
+              {records.map((record) => {
+                const hasGatewayAmt = typeof record.gatewayAmount === 'number' && Number.isFinite(record.gatewayAmount);
+                const diff = hasGatewayAmt ? record.amount - record.gatewayAmount! : null;
+                return (
                 <TableRow key={record.id}>
                   <TableCell className="font-medium text-xs font-mono">
                     {record.gatewayTxnId || record.id}
                   </TableCell>
                   <TableCell className="text-xs font-mono">{record.internalTxnId || '-'}</TableCell>
-                  <TableCell>₹{record.amount.toLocaleString()}</TableCell>
-                  <TableCell>₹{(record.gatewayAmount ?? 0).toLocaleString()}</TableCell>
+                  <TableCell>₹{record.amount.toLocaleString('en-IN')}</TableCell>
+                  <TableCell>{hasGatewayAmt ? `₹${record.gatewayAmount!.toLocaleString('en-IN')}` : 'Pending'}</TableCell>
+                  <TableCell className="text-xs">
+                    {diff === null ? '—' : diff === 0 ? '₹0' : `₹${diff.toLocaleString('en-IN')}`}
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant={
@@ -80,6 +94,7 @@ export default function ReconciliationPage() {
                           <Button
                             variant="default"
                             size="sm"
+                            disabled={Boolean(isUpdating)}
                             onClick={() => updateStatus({ id: record.id, status: 'MATCHED' })}
                             title="Force Reconcile"
                           >
@@ -88,6 +103,7 @@ export default function ReconciliationPage() {
                           <Button
                             variant="destructive"
                             size="sm"
+                            disabled={Boolean(isUpdating)}
                             onClick={() => updateStatus({ id: record.id, status: 'MISMATCHED' })}
                             title="Flag Issue"
                           >
@@ -98,9 +114,11 @@ export default function ReconciliationPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
     </div>

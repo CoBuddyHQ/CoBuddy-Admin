@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -20,6 +21,8 @@ import { scopedCities } from '@/common/auth/city-scope';
 
 @Injectable()
 export class VerificationService {
+  private readonly logger = new Logger(VerificationService.name);
+
   constructor(private prisma: PrismaService) {}
 
   private async applicantScope(user: AuthStaffPayload): Promise<Prisma.VerificationCaseWhereInput> {
@@ -185,27 +188,36 @@ export class VerificationService {
     });
 
     // Notify Companion Backend via S2S
+    let downstreamSynced = false;
     if (result.applicantType === VerificationApplicantType.COMPANION) {
       const companionApiUrl = (
         process.env.COMPANION_API_URL || 'http://companion-backend:4001'
       ).replace(/\/+$/, '');
       const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
       if (internalSecret) {
-        fetch(
-          `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(result.applicantId)}/verification-decision`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Internal-Service-Key': internalSecret,
+        try {
+          const res = await fetch(
+            `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(result.applicantId)}/verification-decision`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Internal-Service-Key': internalSecret,
+              },
+              body: JSON.stringify({
+                status: dto.decision === VerificationStatus.APPROVED ? 'approved' : 'rejected',
+                reason: dto.reason || dto.notes,
+              }),
+              signal: AbortSignal.timeout(12000),
             },
-            body: JSON.stringify({
-              status: dto.decision === VerificationStatus.APPROVED ? 'approved' : 'rejected',
-              reason: dto.reason || dto.notes,
-            }),
-            signal: AbortSignal.timeout(12000),
-          },
-        ).catch(() => {});
+          );
+          downstreamSynced = res.ok;
+          if (!res.ok) {
+            this.logger.warn(`Companion verification decision sync failed for ${result.applicantId}: HTTP ${res.status}`);
+          }
+        } catch (err: any) {
+          this.logger.warn(`Companion verification decision sync error for ${result.applicantId}: ${err?.message || 'unknown error'}`);
+        }
       }
     }
 
@@ -216,25 +228,39 @@ export class VerificationService {
       ).replace(/\/+$/, '');
       const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
       if (internalSecret) {
-        fetch(
-          `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(result.applicantId)}/verification-decision`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Internal-Service-Key': internalSecret,
+        try {
+          const res = await fetch(
+            `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(result.applicantId)}/verification-decision`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Internal-Service-Key': internalSecret,
+              },
+              body: JSON.stringify({
+                status: dto.decision === VerificationStatus.APPROVED ? 'approved' : 'rejected',
+                reason: dto.reason || dto.notes,
+              }),
+              signal: AbortSignal.timeout(12000),
             },
-            body: JSON.stringify({
-              status: dto.decision === VerificationStatus.APPROVED ? 'approved' : 'rejected',
-              reason: dto.reason || dto.notes,
-            }),
-            signal: AbortSignal.timeout(12000),
-          },
-        ).catch(() => {});
+          );
+          downstreamSynced = res.ok;
+          if (!res.ok) {
+            this.logger.warn(`Customer verification decision sync failed for ${result.applicantId}: HTTP ${res.status}`);
+          }
+        } catch (err: any) {
+          this.logger.warn(`Customer verification decision sync error for ${result.applicantId}: ${err?.message || 'unknown error'}`);
+        }
       }
     }
 
-    return { data: result, message: `Case ${dto.decision.toLowerCase()}` };
+    return {
+      data: result,
+      downstreamSynced,
+      message: downstreamSynced
+        ? `Case ${dto.decision.toLowerCase()}`
+        : `Case ${dto.decision.toLowerCase()} in Admin, but downstream sync did not complete.`,
+    };
   }
 
   async rerunAutoCheck(caseId: string, user: AuthStaffPayload) {

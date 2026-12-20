@@ -29,5 +29,6 @@ export const useReconciliation = () => {
     records: recordsQuery.data ?? [],
     isLoading: recordsQuery.isLoading,
     updateStatus: updateStatusMutation.mutate,
+    isUpdating: updateStatusMutation.isPending,
   };
 };

@@ -10,8 +10,17 @@ interface Props {
   docValid: boolean | null;
 }
 
+function isRenderableEvidenceUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'pending') return false;
+  return /^(https?:\/\/|\/)/i.test(trimmed);
+}
+
 export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid }: Props) {
   const [selfieRevealed, setSelfieRevealed] = useState(false);
+  const hasIdImage = isRenderableEvidenceUrl(idUrl);
+  const hasSelfieImage = isRenderableEvidenceUrl(selfieUrl);
 
   return (
     <div className="space-y-4">
@@ -23,7 +32,7 @@ export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid
         <div className="space-y-2">
           <p className="text-sm font-medium">ID Verification</p>
           <div className="aspect-[4/3] bg-muted rounded-md overflow-hidden border relative flex items-center justify-center">
-            {idUrl ? (
+            {hasIdImage ? (
               <img src={idUrl} alt="ID Document" className="object-contain w-full h-full" />
             ) : (
               <p className="text-xs text-muted-foreground text-center px-3">
@@ -35,16 +44,18 @@ export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-medium">Private Live Selfie</p>
-            <button
-              type="button"
-              onClick={() => setSelfieRevealed((prev) => !prev)}
-              className="text-xs font-medium text-primary underline"
-            >
-              {selfieRevealed ? 'Hide' : 'Reveal'}
-            </button>
+            {hasSelfieImage && (
+              <button
+                type="button"
+                onClick={() => setSelfieRevealed((prev) => !prev)}
+                className="text-xs font-medium text-primary underline"
+              >
+                {selfieRevealed ? 'Hide' : 'Reveal'}
+              </button>
+            )}
           </div>
           <div className="aspect-[3/4] bg-muted rounded-md overflow-hidden border relative flex items-center justify-center">
-            {selfieRevealed && selfieUrl ? (
+            {selfieRevealed && hasSelfieImage ? (
               <img
                 src={selfieUrl}
                 alt="Private Live Selfie"
@@ -52,7 +63,7 @@ export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid
               />
             ) : (
               <p className="text-xs text-muted-foreground text-center px-3">
-                {selfieUrl
+                {hasSelfieImage
                   ? 'Hidden by default for privacy. Click Reveal for authorized review.'
                   : 'No live selfie submitted yet.'}
               </p>

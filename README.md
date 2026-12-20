@@ -328,3 +328,13 @@ cd ../cobuddy-frontend && npm test
 * **Login Mobile UX (`/login`)**: Enlarged touch targets for `Forgot password?` (`min-h-[44px]`), `Sign In` / `Verify & Sign In` (`min-h-[48px]`), and `Use another account` (`min-h-[44px]`).
 * **KYC Queue (`VerificationQueueTable`)**: Added a dedicated `Reason / Next Action` column explaining exact missing/failed checks and reviewer next steps.
 * **Privacy & Internal Sync**: Updated evidence privacy mask (`EvidenceViewer`) and internal sync alignment (`internal-sync.service.ts`).
+
+---
+
+## 12. December 20, 2026 Update — KoBuddy Admin Branding, KYC Sync & Evidence Guards (`a6cc6bb`)
+
+* **KoBuddy Admin Display Rebrand (`a6cc6bb`)**: Updated web UI display titles (`layout.tsx`, `Sidebar.tsx`, `login/page.tsx`) to **KoBuddy Admin** / **KoBuddy Admin Panel** while keeping routes, API hosts, and repo identifiers unchanged.
+* **Awaited Downstream KYC Decisions (`6947875`)**: `companion-applications.service.ts` (`approve`/`reject`) and `verification.service.ts` now `await` S2S `verification-decision` calls, verify `res.ok`, log warnings on failure, and return sync confirmation flags.
+* **Verification & Reconciliation UI Hardening**: `EvidenceViewer.tsx` guards against `'pending'` / non-URL placeholder images (and hides `Reveal` when no real selfie URL exists). Financial reconciliation replaces fake `₹0` missing gateway amounts with `'Pending'`, adds a `Difference / Fee` column, empty state, and `disabled` lock while updating.
+* **Prettier CI & Verification**: Formatting fixed (`0cb6593`), Verify CI green (`50615875827`), Admin Backend deployed (`50615064812`), frontend unit tests **39/39 PASS**, backend KYC/verification tests **4/4 suites (63/63 PASS)**.
+* **Paired Apps**: [KoBuddy Customer v1.0.42](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.42) · [KoBuddy Companion v1.0.90](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.90) · [Org README](https://github.com/CoBuddyHQ/.github).

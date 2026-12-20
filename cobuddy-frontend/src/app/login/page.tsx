@@ -142,7 +142,9 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           {error && (
-            <div className="bg-red-50 text-red-500 p-3 rounded-md text-sm mb-4">{error}</div>
+            <div id="login-error" role="alert" className="bg-red-50 text-red-500 p-3 rounded-md text-sm mb-4">
+              {error}
+            </div>
           )}
 
           {step === 'CREDENTIALS' ? (
@@ -158,6 +160,8 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="username"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'login-error' : undefined}
                   disabled={submitting || !isHydrated}
                   required
                 />
@@ -172,6 +176,8 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'login-error' : undefined}
                   disabled={submitting || !isHydrated}
                   required
                 />
@@ -210,6 +216,8 @@ export default function LoginPage() {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   pattern="[0-9]{6}"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'login-error' : undefined}
                   disabled={submitting}
                   required
                 />

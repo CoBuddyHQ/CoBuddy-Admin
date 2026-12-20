@@ -376,10 +376,14 @@ export class CompanionApplicationsService {
         );
         companionSynced = res.ok;
         if (!res.ok) {
-          this.logger.warn(`Companion approval sync failed for ${targetCompanionId}: HTTP ${res.status}`);
+          this.logger.warn(
+            `Companion approval sync failed for ${targetCompanionId}: HTTP ${res.status}`,
+          );
         }
       } catch (err: any) {
-        this.logger.warn(`Companion approval sync error for ${targetCompanionId}: ${err?.message || 'unknown error'}`);
+        this.logger.warn(
+          `Companion approval sync error for ${targetCompanionId}: ${err?.message || 'unknown error'}`,
+        );
       }
     }
 
@@ -432,10 +436,14 @@ export class CompanionApplicationsService {
         );
         companionSynced = res.ok;
         if (!res.ok) {
-          this.logger.warn(`Companion rejection sync failed for ${targetCompanionId}: HTTP ${res.status}`);
+          this.logger.warn(
+            `Companion rejection sync failed for ${targetCompanionId}: HTTP ${res.status}`,
+          );
         }
       } catch (err: any) {
-        this.logger.warn(`Companion rejection sync error for ${targetCompanionId}: ${err?.message || 'unknown error'}`);
+        this.logger.warn(
+          `Companion rejection sync error for ${targetCompanionId}: ${err?.message || 'unknown error'}`,
+        );
       }
     }
 

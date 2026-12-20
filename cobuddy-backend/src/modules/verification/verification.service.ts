@@ -213,10 +213,14 @@ export class VerificationService {
           );
           downstreamSynced = res.ok;
           if (!res.ok) {
-            this.logger.warn(`Companion verification decision sync failed for ${result.applicantId}: HTTP ${res.status}`);
+            this.logger.warn(
+              `Companion verification decision sync failed for ${result.applicantId}: HTTP ${res.status}`,
+            );
           }
         } catch (err: any) {
-          this.logger.warn(`Companion verification decision sync error for ${result.applicantId}: ${err?.message || 'unknown error'}`);
+          this.logger.warn(
+            `Companion verification decision sync error for ${result.applicantId}: ${err?.message || 'unknown error'}`,
+          );
         }
       }
     }
@@ -246,10 +250,14 @@ export class VerificationService {
           );
           downstreamSynced = res.ok;
           if (!res.ok) {
-            this.logger.warn(`Customer verification decision sync failed for ${result.applicantId}: HTTP ${res.status}`);
+            this.logger.warn(
+              `Customer verification decision sync failed for ${result.applicantId}: HTTP ${res.status}`,
+            );
           }
         } catch (err: any) {
-          this.logger.warn(`Customer verification decision sync error for ${result.applicantId}: ${err?.message || 'unknown error'}`);
+          this.logger.warn(
+            `Customer verification decision sync error for ${result.applicantId}: ${err?.message || 'unknown error'}`,
+          );
         }
       }
     }

@@ -345,3 +345,4 @@ cd ../cobuddy-frontend && npm test
 
 * **Docs Only**: No Admin code changes in this batch; aligned paired app links (`Customer v1.0.42`, `Companion v1.0.92`) with the Dec 21 validation audit, KYC card polish, Gallery multi-select, and Cashfree Bank Sync V2 pushes across the other KoBuddy repositories.
 * **Pending External Investigation**: Historical intermittent `"Error 403 - Forbidden"` HTML banner in Companion Applications / Verification Queue had 0 matches in Admin frontend/backend source and awaits an authorized live network trace.
+* **Dec 21 Companion OTP Sync**: Companion app updated to forward MSG91 `invisibleVerified` tokens for server-side `/otp/widget/verify`; Azure Customer/Companion backends deployed (`50673502550`, `50673512985`).

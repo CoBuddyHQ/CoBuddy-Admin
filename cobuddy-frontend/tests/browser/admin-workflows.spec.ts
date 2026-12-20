@@ -244,3 +244,190 @@ test('event toggles ignore repeat clicks and unlock after an error', async ({ pa
   await expect(page.getByRole('button', { name: 'Activate Event', exact: true })).toHaveCount(2);
   expect(writes).toEqual(['first', 'first', 'second']);
 });
+
+test('inbox limits requests by role and recovers an unavailable queue', async ({ page }) => {
+  const requests = await configure(page, {
+    '/auth/me': { id: 'staff', roles: ['MODERATOR'], name: 'Moderator', cityScopeIds: [] },
+  });
+  let failed = true;
+  await page.route('**/api/moderation/reviews?**', (route) =>
+    route.fulfill({ json: { data: [], meta: { totalItems: 12 } } }),
+  );
+  await page.route('**/api/verification/cases?**', (route) =>
+    route.fulfill({ json: failed ? { data: [] } : { data: [], meta: { totalItems: 23 } } }),
+  );
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Request inbox' })).toBeVisible();
+  await expect(page.getByText('12', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toBeVisible();
+  const row = page.getByRole('group', { name: 'Identity verification' });
+  await expect(row.getByRole('button', { name: 'Retry' })).toBeVisible();
+  failed = false;
+  await row.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByText('23', { exact: true })).toBeVisible();
+  expect(requests).not.toContain('/financial/payouts');
+  expect(requests).not.toContain('/marketing/announcements');
+  await expect(page.getByRole('link', { name: 'Open Pending payouts' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'App screens' }).click();
+  await expect(page.getByText('94 matching screens')).toBeVisible();
+  await page.getByLabel('Mobile app').selectOption('Companion');
+  await expect(page.getByText('181 matching screens')).toBeVisible();
+  await page.getByLabel('Find a screen').fill('GovernmentIDUpload');
+  await expect(page.getByText('1 matching screens')).toBeVisible();
+  await page.getByRole('link', { name: 'Open identity checks' }).click();
+  const request = page.waitForRequest((r) => r.url().includes('applicantType=COMPANION'));
+  await page.getByLabel('Applicant type').selectOption('COMPANION');
+  await request;
+});
+
+test('city campaigns allow publication and unpublication separately from push', async ({
+  page,
+}) => {
+  await configure(page);
+  let published = false;
+  await page.route('**/api/marketing/announcements', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: 'c',
+            title: 'City update',
+            message: 'Test',
+            category: 'GENERAL',
+            targetAudience: 'CITY_SPECIFIC',
+            targetCity: cityId,
+            status: 'DRAFT',
+            isPublished: published,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/marketing/announcements/c/*', (route) => {
+    published = route.request().url().endsWith('/publish');
+    return route.fulfill({ json: { data: { id: 'c', isPublished: published } } });
+  });
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.goto('/marketing/notifications');
+  await expect(page.getByText(/Customers in Test City/)).toBeVisible();
+  await page.getByRole('button', { name: 'Publish in app' }).click();
+  await page.getByRole('button', { name: 'Unpublish' }).click();
+  await expect(page.getByRole('button', { name: 'Publish in app' })).toBeEnabled();
+  expect(published).toBe(false);
+  await page.getByLabel('Campaign visibility').selectOption('expired');
+  await expect(page.getByText('No matching campaigns.')).toBeVisible();
+});
+
+test('review decisions require confirmation and removal reason', async ({ page }) => {
+  await configure(page);
+  let status = 'PENDING';
+  let note = '';
+  await page.route('**/api/moderation/reviews?**', (route) => {
+    const matches = new URL(route.request().url()).searchParams.get('status') === status;
+    return route.fulfill({
+      json: {
+        data: matches
+          ? [
+              {
+                id: 'r',
+                byCustomerId: 'c',
+                toCompanionId: 'p',
+                moderationStatus: status,
+                rating: 3,
+                text: 'Review text',
+                createdAt: '2026-01-01',
+              },
+            ]
+          : [],
+        meta: { totalPages: 1 },
+      },
+    });
+  });
+  await page.route('**/api/moderation/reviews/r/*', (route) => {
+    const removal = route.request().url().endsWith('remove');
+    status = removal ? 'REMOVED' : 'APPROVED';
+    if (removal) note = route.request().postDataJSON().reason;
+    return route.fulfill({ json: { data: { id: 'r', moderationStatus: status } } });
+  });
+  await page.goto('/moderation/reviews');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Approve').click();
+  expect(status).toBe('PENDING');
+  await button('Confirm approval').click();
+  await expect(page.getByText('No reviews in this view.')).toBeVisible();
+  await button('Approved').click();
+  await button('Remove').click();
+  await expect(button('Confirm removal')).toBeDisabled();
+  await page.getByLabel('Reason for removal').fill('Spam');
+  await button('Confirm removal').click();
+  await expect(page.getByText('No reviews in this view.')).toBeVisible();
+  expect(note).toBe('Spam');
+  await button('Removed').click();
+  await expect(page.getByText('Review text')).toBeVisible();
+  await expect(button('Approve')).toHaveCount(0);
+});
+
+test('appeals use the original ban and require a reason to lift', async ({ page }) => {
+  await configure(page);
+  let body: unknown;
+  await page.route('**/api/moderation/appeals?**', (route) =>
+    route.fulfill({
+      json: {
+        data: body
+          ? []
+          : [
+              {
+                id: 'app',
+                banId: 'b',
+                status: 'OPEN',
+                createdAt: '2026-01-01',
+                appealReason: 'My appeal',
+                ban: { reason: 'Original restriction', userId: 'p', userType: 'COMPANION' },
+              },
+            ],
+        meta: { totalPages: 1 },
+      },
+    }),
+  );
+  await page.route('**/api/moderation/appeals/app/status', (route) => {
+    body = route.request().postDataJSON();
+    return route.fulfill({
+      json: { data: { id: 'app', status: 'APPROVED' }, meta: { downstreamSynced: false } },
+    });
+  });
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.goto('/moderation/appeals');
+  await expect(page.getByText('Original restriction', { exact: true })).toBeVisible();
+  const approve = page.getByRole('button', { name: 'Approve and lift ban' });
+  await expect(approve).toBeDisabled();
+  await page.getByLabel('Decision reason').fill('Correction');
+  await approve.click();
+  await expect(page.getByText('No matching appeals.')).toBeVisible();
+  expect(body).toEqual({ status: 'APPROVED', reviewNote: 'Correction' });
+});
+test('reports keep notes on failure and show the ban status', async ({ page }) => {
+  await configure(page, {
+    '/moderation/reports/report': {
+      id: 'report',
+      status: 'OPEN',
+      categoryCode: 'SAFETY',
+      reporterId: 'customer',
+      reportedUserId: 'companion',
+      reportedUserBanStatus: 'BANNED',
+      description: 'Reported problem',
+      createdAt: '2026-01-01',
+    },
+  });
+  await page.route('**/api/moderation/reports/report/status', (route) =>
+    route.fulfill({ status: 409, json: { error: { message: 'Already handled' } } }),
+  );
+  await page.goto('/moderation/reports/report');
+  await expect(page.getByText('Banned', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /escalate/i }).click();
+  const note = page.getByPlaceholder('Add your investigation notes or reason...');
+  await note.fill('Keep my notes');
+  const response = page.waitForResponse((r) => r.url().endsWith('/report/status'));
+  await page.getByRole('button', { name: 'Save & Update' }).click();
+  await response;
+  await expect(note).toHaveValue('Keep my notes');
+});

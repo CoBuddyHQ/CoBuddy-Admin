@@ -62,6 +62,21 @@ describe('Admin Appeal Ingestion & Approval S2S Sync', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('does not manufacture a restriction for an unknown applicant', async () => {
+    const create = jest.fn();
+    const service = new InternalSyncService({
+      userBan: { findFirst: async () => null, create },
+      customer: { findUnique: async () => null },
+    } as any);
+    await expect(
+      service.submitBanAppeal({
+        userId: 'missing',
+        userType: 'CUSTOMER',
+        reason: 'Request review',
+      }),
+    ).rejects.toThrow('Account not synchronized');
+    expect(create).not.toHaveBeenCalled();
+  });
   it('notifies Customer Backend when an appeal is APPROVED', async () => {
     process.env.INTERNAL_SERVICE_SECRET = 'test-secret';
     process.env.CUSTOMER_API_URL = 'https://cust-api.example.test';
@@ -71,6 +86,7 @@ describe('Admin Appeal Ingestion & Approval S2S Sync', () => {
         update: jest.fn().mockResolvedValue({ id: 'app-1', banId: 'ban-1', status: 'APPROVED' }),
       },
       userBan: {
+        findFirst: jest.fn().mockResolvedValue(null),
         update: jest.fn().mockResolvedValue({ id: 'ban-1' }),
         findUnique: jest.fn().mockResolvedValue({
           id: 'ban-1',
@@ -101,6 +117,7 @@ describe('Admin Appeal Ingestion & Approval S2S Sync', () => {
       { sub: 'admin-1', name: 'Lead Moderator', roles: ['SUPER_ADMIN'], cityScopeIds: [] } as any,
     );
 
+    expect(res.meta.downstreamSynced).toBe(true);
     expect(res.data.status).toBe('APPROVED');
     expect(fetchSpy).toHaveBeenCalledWith(
       'https://cust-api.example.test/api/v1/internal/bookings/customers/cust-1/ban',
@@ -109,5 +126,13 @@ describe('Admin Appeal Ingestion & Approval S2S Sync', () => {
         body: expect.stringContaining('"isBanned":false'),
       }),
     );
+    tx.userBan.findFirst.mockResolvedValueOnce({ id: 'another' } as never);
+    await expect(
+      mod.updateAppealStatus('app-1', { status: AppealStatus.APPROVED, reviewNote: 'reviewed' }, {
+        sub: 'admin-1',
+        roles: ['SUPER_ADMIN'],
+      } as any),
+    ).rejects.toThrow('Another active ban');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

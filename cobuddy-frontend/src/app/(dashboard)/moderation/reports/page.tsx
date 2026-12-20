@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { ListDetailTemplate } from '@/components/templates/ListDetailTemplate';
 import { useReports } from '@/modules/moderation/reports/hooks/useReports';
 import { Badge } from '@/components/ui/badge';
@@ -11,14 +12,53 @@ import { useAuthStore } from '@/store/authStore';
 
 export default function ReportsPage() {
   const { user } = useAuthStore();
-  const { reports, isLoading, assignToMe } = useReports();
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('OPEN');
+  const { reports, isLoading, isError, refetch, pages, isFetching, assignToMe } = useReports(
+    page,
+    status,
+  );
+  if (!isError && !isFetching && page > pages) setPage(pages);
   const router = useRouter();
 
   if (!user) return null;
 
   const listContent = (
     <div className="p-4">
-      {isLoading ? (
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <select
+          aria-label="Report status"
+          className="rounded-lg border bg-background p-2"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All reports</option>
+          {['OPEN', 'INVESTIGATING', 'ESCALATED', 'RESOLVED'].map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        {pages > 1 && (
+          <>
+            <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              Previous
+            </Button>
+            {page} / {pages}
+            <Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+              Next
+            </Button>
+          </>
+        )}
+      </div>
+      {isError ? (
+        <p role="alert">
+          Could not load reports. <Button onClick={() => void refetch()}>Retry</Button>
+        </p>
+      ) : !isLoading && !reports.length ? (
+        <p>No matching reports.</p>
+      ) : isLoading ? (
         <div>Loading...</div>
       ) : (
         <Table>
@@ -60,7 +100,11 @@ export default function ReportsPage() {
                       variant={rep.reportedUserBanStatus === 'BANNED' ? 'destructive' : 'secondary'}
                       className="text-[10px] px-1.5 py-0"
                     >
-                      {rep.reportedUserBanStatus === 'BANNED' ? 'BANNED' : 'ACTIVE'}
+                      {rep.reportedUserBanStatus === 'BANNED'
+                        ? 'Banned'
+                        : rep.reportedUserBanStatus === 'ACTIVE'
+                          ? 'No active ban'
+                          : 'Unknown'}
                     </Badge>
                   </div>
                   <div className="text-xs text-muted-foreground font-mono">

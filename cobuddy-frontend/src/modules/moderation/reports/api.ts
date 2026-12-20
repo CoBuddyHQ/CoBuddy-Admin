@@ -17,10 +17,16 @@ const mapReport = (item: any): ReportSummary => ({
 });
 
 export const reportApi = {
-  getReports: async (): Promise<ReportSummary[]> => {
-    const res = await axios.get('/moderation/reports', { params: { page: 1, pageSize: 100 } });
-    const items = res.data.data?.data ?? res.data.data ?? [];
-    return items.map(mapReport);
+  getReports: async (page = 1, status?: string) => {
+    const res = await axios.get('/moderation/reports', {
+      params: { page, pageSize: status === undefined ? 100 : 20, status: status || undefined },
+    });
+    if (!Array.isArray(res.data.data) || !Number.isInteger(res.data.meta?.totalPages))
+      throw new Error('Invalid reports response');
+    return {
+      items: res.data.data.map(mapReport) as ReportSummary[],
+      pages: Math.max(1, res.data.meta.totalPages),
+    };
   },
   getDetail: async (id: string): Promise<ReportDetail> => {
     const res = await axios.get(`/moderation/reports/${id}`);

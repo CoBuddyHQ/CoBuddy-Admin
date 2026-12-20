@@ -49,9 +49,14 @@ import {
   XCircle,
   Sliders,
   Calendar,
+  Inbox,
 } from 'lucide-react';
 
 const MENU_GROUPS = [
+  {
+    title: 'WORKSPACE',
+    items: [{ name: 'Request inbox', path: '/inbox', module: 'inbox', icon: Inbox }],
+  },
   {
     title: 'VERIFICATION & TRUST',
     items: [
@@ -273,7 +278,7 @@ const MENU_GROUPS = [
         icon: GraduationCap,
       },
       {
-        name: 'Announcements',
+        name: 'Campaigns & push',
         path: '/marketing/notifications',
         module: 'notifications',
         icon: Megaphone,
@@ -359,7 +364,7 @@ export function Sidebar() {
       <div className="flex h-14 items-center justify-between px-4 border-b">
         {!sidebarCollapsed && (
           <>
-            <span className="hidden md:inline font-bold text-lg">KoBuddy Admin</span>
+            <span className="hidden md:inline font-bold text-lg">CoBuddy Admin</span>
             <span className="md:hidden font-bold text-lg">CB</span>
           </>
         )}

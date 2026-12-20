@@ -5,6 +5,7 @@ type ModuleConfig = {
 };
 
 export const MODULE_PERMISSIONS: Record<string, ModuleConfig> = {
+  inbox: { roles: Object.values(StaffRole) },
   verification: { roles: [StaffRole.MODERATOR, StaffRole.SUPER_ADMIN] },
   'companion-applications': { roles: [StaffRole.MODERATOR, StaffRole.SUPER_ADMIN] },
   'trust-score': { roles: [StaffRole.SUPER_ADMIN, StaffRole.MODERATOR] },

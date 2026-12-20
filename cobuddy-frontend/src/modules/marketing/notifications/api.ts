@@ -33,7 +33,11 @@ export const notificationsApi = {
   },
   setPublished: async (id: string, isPublished: boolean): Promise<void> => {
     const action = isPublished ? 'publish' : 'unpublish';
-    await axios.post('/marketing/announcements/' + encodeURIComponent(id) + '/' + action);
+    const response = await axios.post(
+      '/marketing/announcements/' + encodeURIComponent(id) + '/' + action,
+    );
+    if (response.data?.data?.id !== id || response.data.data.isPublished !== isPublished)
+      throw new Error('Publication status was not confirmed');
   },
   sendNow: async (id: string): Promise<void> => {
     await axios.post('/marketing/notifications/' + encodeURIComponent(id) + '/send');

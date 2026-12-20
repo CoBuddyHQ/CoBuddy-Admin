@@ -1,95 +1,142 @@
 'use client';
-
+import { useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Button } from '@/components/ui/button';
 import { useAppeals } from '@/modules/moderation/appeals/hooks/useAppeals';
-import { Badge } from '@/components/ui/badge';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { ChevronDown } from 'lucide-react';
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@tremor/react';
+import type { AppealItem, Decision } from '@/modules/moderation/appeals/types';
 
 export default function AppealsPage() {
-  const { appeals, isLoading, resolveAppeal } = useAppeals();
-
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('OPEN');
+  const { appeals, pages, isLoading, isError, refetch, resolve, saving, isFetching } = useAppeals(
+    page,
+    status,
+  );
+  if (!isFetching && !isError && page > pages) setPage(pages);
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title="Appeals & Ban Reversal Review"
-        description="Review user appeals against bans and restrictions."
+        title="Ban appeals"
+        description="Compare the original restriction with the appeal before recording a decision."
       />
-
-      <div className="bg-background rounded-md border flex-1 overflow-auto p-4">
-        {isLoading ? (
-          <div>Loading...</div>
-        ) : (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>ID</TableHeaderCell>
-                <TableHeaderCell>User</TableHeaderCell>
-                <TableHeaderCell>Original Ban Reason</TableHeaderCell>
-                <TableHeaderCell>Appeal Statement</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-                <TableHeaderCell>Action</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {appeals.map((a) => (
-                <TableRow key={a.id}>
-                  <TableCell>{a.id}</TableCell>
-                  <TableCell>
-                    <div className="font-medium">{a.userName}</div>
-                    <div className="text-xs text-muted-foreground">{a.userId}</div>
-                  </TableCell>
-                  <TableCell>{a.originalBanReason}</TableCell>
-                  <TableCell>
-                    <div className="text-sm font-medium mt-1">&quot;{a.appealStatement}&quot;</div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={a.status === 'PENDING' ? 'destructive' : 'secondary'}>
-                      {a.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {a.status === 'PENDING' && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3">
-                          Resolve <ChevronDown className="ml-2 h-4 w-4" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          <DropdownMenuItem
-                            onClick={() => resolveAppeal({ id: a.id, action: 'UPHELD' })}
-                            className="text-destructive font-medium"
-                          >
-                            Uphold Ban
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              resolveAppeal({ id: a.id, action: 'REDUCED_TO_WARNING' })
-                            }
-                          >
-                            Reduce to Warning
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => resolveAppeal({ id: a.id, action: 'REVERSED' })}
-                            className="text-green-600 font-medium"
-                          >
-                            Reverse Ban
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+      <div className="flex flex-wrap items-center gap-3">
+        <select
+          aria-label="Appeal status"
+          className="rounded-lg border bg-background p-2"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All appeals</option>
+          {['OPEN', 'REVIEWING', 'APPROVED', 'REJECTED', 'CLOSED'].map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        {pages > 1 && (
+          <>
+            <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              Previous
+            </Button>
+            {page} / {pages}
+            <Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+              Next
+            </Button>
+          </>
         )}
       </div>
+      {isError ? (
+        <p role="alert">
+          Could not load appeals. <Button onClick={() => void refetch()}>Retry</Button>
+        </p>
+      ) : isLoading ? (
+        <p>Loading appeals…</p>
+      ) : !appeals.length ? (
+        <p>No matching appeals.</p>
+      ) : (
+        appeals.map((item) => (
+          <Appeal
+            key={item.id + item.status}
+            item={item}
+            resolve={resolve}
+            disabled={saving || isFetching}
+          />
+        ))
+      )}
     </div>
+  );
+}
+function Appeal({
+  item,
+  resolve,
+  disabled,
+}: {
+  item: AppealItem;
+  resolve: (input: Decision) => void;
+  disabled: boolean;
+}) {
+  const [note, setNote] = useState('');
+  const decide = (status: Decision['status']) => {
+    if (
+      window.confirm(
+        status === 'APPROVED'
+          ? 'Approve the appeal and lift this ban?'
+          : 'Reject the appeal and keep this ban?',
+      )
+    )
+      resolve({ id: item.id, status, reviewNote: note.trim() });
+  };
+  return (
+    <article className="space-y-4 break-words rounded-xl border bg-card p-5 text-sm">
+      <div className="flex flex-wrap justify-between gap-2">
+        <strong>
+          {item.status} · {new Date(item.createdAt).toLocaleString()}
+        </strong>
+        <span>
+          {item.ban?.userType} {item.ban?.userId}
+        </span>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <h2 className="mb-1 font-semibold">Original ban reason</h2>
+          <p>{item.ban?.reason || 'Unavailable'}</p>
+        </div>
+        <div>
+          <h2 className="mb-1 font-semibold">Appeal statement</h2>
+          <p>{item.appealReason}</p>
+        </div>
+      </div>
+      {item.reviewNote && <p>{item.reviewNote}</p>}
+      {item.ban?.liftedAt ? (
+        <p>Ban already lifted</p>
+      ) : (
+        item.ban &&
+        ['OPEN', 'REVIEWING'].includes(item.status) && (
+          <>
+            <label className="block">
+              Decision reason
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className="mt-2 block w-full rounded-md border bg-background p-2"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={disabled || !note.trim()} onClick={() => decide('APPROVED')}>
+                Approve and lift ban
+              </Button>
+              <Button
+                variant="outline"
+                disabled={disabled || !note.trim()}
+                onClick={() => decide('REJECTED')}
+              >
+                Reject and keep ban
+              </Button>
+            </div>
+          </>
+        )
+      )}
+    </article>
   );
 }

@@ -29,32 +29,40 @@ export const verificationApi = {
     statusFilter?: VerificationFilter,
     page = 1,
     pageSize = 20,
+    applicantType?: string,
   ): Promise<VerificationPage> => {
     const response = await axios.get<{ data: CaseResponse[]; meta: VerificationPage['meta'] }>(
       '/verification/cases',
       {
-        params: { status: statusFilter === 'ALL' ? undefined : statusFilter, page, pageSize },
+        params: {
+          status: statusFilter === 'ALL' ? undefined : statusFilter,
+          page,
+          pageSize,
+          applicantType: applicantType || undefined,
+        },
       },
     );
     return { data: response.data.data.map(mapCase), meta: response.data.meta };
   },
 
-  submitDecision: async (payload: DecisionPayload): Promise<VerificationCase> => {
+  submitDecision: async (
+    payload: DecisionPayload,
+  ): Promise<VerificationCase & { downstreamSynced?: boolean }> => {
     const decision =
       payload.decision === 'APPROVE'
         ? 'APPROVED'
         : payload.decision === 'REJECT'
           ? 'REJECTED'
           : 'REQUEST_RESUBMISSION';
-    const response = await axios.post<{ data: CaseResponse }>(
-      `/verification/cases/${encodeURIComponent(payload.caseId)}/decision`,
-      {
-        decision,
-        reason: payload.reason,
-        notes: payload.notes,
-      },
-    );
-    return mapCase(unwrap(response));
+    const response = await axios.post<{
+      data: CaseResponse;
+      meta?: { downstreamSynced?: boolean };
+    }>(`/verification/cases/${encodeURIComponent(payload.caseId)}/decision`, {
+      decision,
+      reason: payload.reason,
+      notes: payload.notes,
+    });
+    return { ...mapCase(unwrap(response)), downstreamSynced: response.data.meta?.downstreamSynced };
   },
 
   getThresholds: async (): Promise<AutomationThresholds> => {

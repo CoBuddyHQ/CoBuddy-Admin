@@ -120,21 +120,32 @@ export const companionAppApi = {
     const response = await axios.post(applicationPath(id) + '/assign-self');
     return mapApplication(response.data.data);
   },
-  submitDecision: async (payload: ApplicationDecisionPayload): Promise<CompanionApplication> => {
+  submitDecision: async (
+    payload: ApplicationDecisionPayload,
+  ): Promise<CompanionApplication & { companionSynced?: boolean }> => {
     const path = applicationPath(payload.id);
     const notes = decisionNotes(payload);
     if (payload.decision === 'APPROVE') {
       const response = await axios.post(path + '/approve', { notes });
-      return mapApplication(response.data.data.application);
+      return {
+        ...mapApplication(response.data.data.application),
+        companionSynced: response.data.meta?.companionSynced,
+      };
     }
     if (payload.decision === 'REJECT') {
       const response = await axios.post(path + '/reject', { reason: notes });
-      return mapApplication(response.data.data);
+      return {
+        ...mapApplication(response.data.data),
+        companionSynced: response.data.meta?.companionSynced,
+      };
     }
     const response = await axios.patch(path + '/status', {
       status: 'WAITLISTED',
       reviewNotes: notes,
     });
-    return mapApplication(response.data.data);
+    return {
+      ...mapApplication(response.data.data),
+      companionSynced: response.data.meta?.companionSynced,
+    };
   },
 };

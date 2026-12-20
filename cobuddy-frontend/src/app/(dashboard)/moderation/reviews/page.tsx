@@ -1,157 +1,141 @@
 'use client';
 
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useReviews } from '@/modules/moderation/reviews/hooks/useReviews';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Star } from 'lucide-react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@tremor/react';
-import { useMasterData } from '@/modules/system/master-data/hooks/useMasterData';
-import { getLocalizedText } from '@/lib/i18n/getLocalizedText';
-import { useState } from 'react';
+import type { ReviewItem } from '@/modules/moderation/reviews/types';
 
+const filters = {
+  PENDING: 'Pending',
+  FLAGGED: 'Flagged',
+  APPROVED: 'Approved',
+  REMOVED: 'Removed',
+  ALL: 'All reviews',
+};
 export default function ReviewsPage() {
-  const { reviews, isLoading: reviewsLoading, moderateReview } = useReviews();
-  const { reviewTags, isLoading: masterDataLoading } = useMasterData();
-  const [tagFilter, setTagFilter] = useState<string>('ALL');
-
-  const filteredReviews =
-    tagFilter === 'ALL' ? reviews : reviews.filter((r) => r.tags.includes(tagFilter));
-
-  const getTagBadge = (code: string) => {
-    const tag = reviewTags.find((t) => t.code === code);
-    if (!tag)
-      return (
-        <Badge key={code} variant="secondary">
-          {code}
-        </Badge>
-      );
-    const label = getLocalizedText(tag.label, 'en');
-    return (
-      <Badge
-        key={code}
-        variant={
-          tag.polarity === 'PRAISE'
-            ? 'default'
-            : tag.polarity === 'CONCERN'
-              ? 'destructive'
-              : 'secondary'
-        }
-        className="mr-1 mt-1 text-xs"
-      >
-        {label}
-      </Badge>
-    );
-  };
-
+  const [status, setStatus] = useState<keyof typeof filters>('PENDING');
+  const [page, setPage] = useState(1);
+  const { reviews, pages, isLoading, isError, isFetching, refetch, moderateReview, saving } =
+    useReviews(page, status);
+  if (!isFetching && !isError && page > pages) setPage(pages);
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title="Reviews Moderation"
-        description="Review flagged ratings and comments."
-        action={
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-muted-foreground">Filter by Tag:</span>
-            <Select value={tagFilter} onValueChange={(val) => setTagFilter(val as string)}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="All Tags" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Tags</SelectItem>
-                {reviewTags.map((t) => (
-                  <SelectItem key={t.code} value={t.code}>
-                    {getLocalizedText(t.label, 'en')}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        }
+        title="Review moderation"
+        description="Decisions apply to the Admin record. Mobile visibility is managed separately."
       />
-
-      <div className="bg-background rounded-md border flex-1 overflow-auto p-4">
-        {reviewsLoading || masterDataLoading ? (
-          <div>Loading...</div>
-        ) : (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>ID</TableHeaderCell>
-                <TableHeaderCell>Reviewer</TableHeaderCell>
-                <TableHeaderCell>Reviewee</TableHeaderCell>
-                <TableHeaderCell>Rating</TableHeaderCell>
-                <TableHeaderCell>Content</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-                <TableHeaderCell>Action</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredReviews.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{r.id}</TableCell>
-                  <TableCell>{r.reviewerId}</TableCell>
-                  <TableCell>{r.revieweeId}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center">
-                      <Star className="w-4 h-4 text-amber-500 fill-amber-500 mr-1" />
-                      {r.rating}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="min-w-[300px] max-w-md whitespace-normal">
-                      <p className="text-sm font-medium leading-relaxed">{r.text}</p>
-                      <div className="flex flex-wrap gap-1 mt-2">{r.tags.map(getTagBadge)}</div>
-                      {r.flagReason && (
-                        <p className="text-xs text-destructive mt-1">Flag: {r.flagReason}</p>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        r.status === 'PENDING_REVIEW'
-                          ? 'destructive'
-                          : r.status === 'APPROVED'
-                            ? 'default'
-                            : 'secondary'
-                      }
-                    >
-                      {r.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {r.status === 'PENDING_REVIEW' && (
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => moderateReview({ id: r.id, action: 'APPROVE' })}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => moderateReview({ id: r.id, action: 'REMOVE' })}
-                        >
-                          Remove
-                        </Button>
-                      </div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+      <div className="flex flex-wrap items-center gap-2">
+        {Object.entries(filters).map(([value, label]) => (
+          <Button
+            key={value}
+            size="sm"
+            aria-pressed={value === status}
+            variant={value === status ? 'default' : 'outline'}
+            onClick={() => {
+              setPage(1);
+              setStatus(value as keyof typeof filters);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
       </div>
+      {isError ? (
+        <div role="alert">
+          Could not load reviews. <Button onClick={() => void refetch()}>Retry</Button>
+        </div>
+      ) : isLoading ? (
+        <p role="status">Loading reviews…</p>
+      ) : reviews.length === 0 ? (
+        <p className="rounded-xl border p-8 text-center">No reviews in this view.</p>
+      ) : (
+        reviews.map((item) => (
+          <ReviewCard
+            key={item.id + item.status}
+            item={item}
+            disabled={saving || isFetching}
+            submit={moderateReview}
+          />
+        ))
+      )}
+      {pages > 1 && (
+        <div className="flex items-center justify-between">
+          <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            Previous
+          </Button>{' '}
+          Page {page} of {pages}{' '}
+          <Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+            Next
+          </Button>
+        </div>
+      )}
     </div>
+  );
+}
+function ReviewCard({
+  item,
+  disabled,
+  submit,
+}: {
+  item: ReviewItem;
+  disabled: boolean;
+  submit: (input: { id: string; action: 'REMOVE' | 'APPROVE'; warning?: string }) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [action, setAction] = useState<'REMOVE' | 'APPROVE' | null>(null);
+  return (
+    <article className="space-y-3 rounded-xl border bg-card p-5">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <strong>{item.rating} / 5</strong>
+        <span className="rounded-full bg-muted px-3 py-1">{filters[item.status]}</span>
+        <time className="text-muted-foreground">{new Date(item.timestamp).toLocaleString()}</time>
+      </div>
+      <p className="break-all text-xs text-muted-foreground">
+        From {item.reviewerId} to {item.revieweeId}
+      </p>
+      <p className="whitespace-pre-wrap break-words">{item.text || 'Rating only'}</p>
+      {item.tags.length > 0 && <p className="break-words text-sm">{item.tags.join(' · ')}</p>}
+      {item.flagReason && <p className="break-words text-sm">Moderator note — {item.flagReason}</p>}
+      {item.status !== 'REMOVED' &&
+        (action ? (
+          <div className="space-y-3 rounded-lg bg-muted p-3">
+            {action === 'REMOVE' ? (
+              <label className="block text-sm">
+                Reason for removal
+                <textarea
+                  className="mt-1 block w-full rounded-md border bg-background p-2"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </label>
+            ) : (
+              <p>Approve this review in Admin?</p>
+            )}
+            <div className="flex gap-2">
+              <Button
+                disabled={disabled || (action === 'REMOVE' && !reason.trim())}
+                onClick={() => submit({ id: item.id, action, warning: reason.trim() })}
+              >
+                {action === 'REMOVE' ? 'Confirm removal' : 'Confirm approval'}
+              </Button>
+              <Button variant="outline" onClick={() => setAction(null)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            {item.status !== 'APPROVED' && (
+              <Button disabled={disabled} onClick={() => setAction('APPROVE')}>
+                Approve
+              </Button>
+            )}
+            <Button disabled={disabled} variant="outline" onClick={() => setAction('REMOVE')}>
+              Remove
+            </Button>
+          </div>
+        ))}
+    </article>
   );
 }

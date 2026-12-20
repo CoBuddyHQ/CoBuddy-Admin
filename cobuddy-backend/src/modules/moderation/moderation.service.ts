@@ -1,5 +1,6 @@
 import {
   Injectable,
+  ConflictException,
   NotFoundException,
   BadRequestException,
   ServiceUnavailableException,
@@ -120,10 +121,11 @@ export class ModerationService {
       this.prisma.userBan.findMany({
         where: {
           userId: { in: Array.from(reportedUserIds) },
+          startsAt: { lte: new Date() },
           liftedAt: null,
           OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }],
         },
-        select: { userId: true, duration: true, reason: true },
+        select: { userId: true, userType: true, duration: true, reason: true },
       }),
     ]);
 
@@ -132,7 +134,7 @@ export class ModerationService {
     companions.forEach((c) => nameMap.set(c.id, c.name));
 
     const banMap = new Map<string, any>();
-    activeBans.forEach((b) => banMap.set(b.userId, b));
+    activeBans.forEach((b) => banMap.set(b.userType + b.userId, b));
 
     const enriched = items.map((item) => {
       let descReportedName = '';
@@ -141,7 +143,7 @@ export class ModerationService {
         if (match && match[1]) descReportedName = match[1].trim();
       }
 
-      const activeBan = banMap.get(item.reportedUserId);
+      const activeBan = banMap.get(item.reportedUserType + item.reportedUserId);
       const isBanned = Boolean(activeBan);
 
       return {
@@ -177,7 +179,18 @@ export class ModerationService {
       include: { assignedTo: { select: { id: true, name: true } } },
     });
     if (!report) throw new NotFoundException('Report not found');
-    return { data: report };
+    const now = new Date();
+    const ban = await this.prisma.userBan.findFirst({
+      where: {
+        userId: report.reportedUserId,
+        userType: report.reportedUserType,
+        liftedAt: null,
+        startsAt: { lte: now },
+        OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+      },
+      select: { id: true },
+    });
+    return { data: { ...report, reportedUserBanStatus: ban ? 'BANNED' : 'ACTIVE' } };
   }
 
   async assignReport(
@@ -885,34 +898,61 @@ export class ModerationService {
   async approveReview(id: string, user: AuthStaffPayload) {
     const review = await this.prisma.review.findFirst({ where: { id, ...this.reviewScope(user) } });
     if (!review) throw new NotFoundException('Review not found');
-    const updated = await this.prisma.review.update({
-      where: { id },
-      data: { moderationStatus: ReviewModerationStatus.APPROVED, moderatedById: user.sub },
-    });
+    if (review.moderationStatus === 'REMOVED' || review.moderationStatus === 'APPROVED')
+      throw new ConflictException('Review already moderated. Refresh the queue.');
+
+    const updated = await this.prisma.review
+      .update({
+        where: { id, ...this.reviewScope(user), moderationStatus: review.moderationStatus },
+        data: { moderationStatus: ReviewModerationStatus.APPROVED, moderatedById: user.sub },
+      })
+      .catch((error: unknown) => {
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'P2025')
+          throw new ConflictException('Review changed. Refresh the queue.');
+        throw error;
+      });
     return { data: updated, message: 'Review approved' };
   }
 
   async removeReview(id: string, dto: RemoveReviewDto, user: AuthStaffPayload) {
     const review = await this.prisma.review.findFirst({ where: { id, ...this.reviewScope(user) } });
     if (!review) throw new NotFoundException('Review not found');
-    const updated = await this.prisma.review.update({
-      where: { id },
-      data: {
-        moderationStatus: ReviewModerationStatus.REMOVED,
-        moderationNote: dto.reason,
-        moderatedById: user.sub,
-      },
-    });
+    if (review.moderationStatus === 'REMOVED')
+      throw new ConflictException('Review already moderated. Refresh the queue.');
+    if (!dto.reason.trim()) throw new BadRequestException('Removal reason is required.');
+    const updated = await this.prisma.review
+      .update({
+        where: { id, ...this.reviewScope(user), moderationStatus: review.moderationStatus },
+        data: {
+          moderationStatus: ReviewModerationStatus.REMOVED,
+          moderationNote: dto.reason.trim(),
+          moderatedById: user.sub,
+        },
+      })
+      .catch((error: unknown) => {
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'P2025')
+          throw new ConflictException('Review changed. Refresh the queue.');
+        throw error;
+      });
     return { data: updated, message: 'Review removed' };
   }
 
   async flagReview(id: string, user: AuthStaffPayload) {
     const review = await this.prisma.review.findFirst({ where: { id, ...this.reviewScope(user) } });
     if (!review) throw new NotFoundException('Review not found');
-    const updated = await this.prisma.review.update({
-      where: { id },
-      data: { moderationStatus: ReviewModerationStatus.FLAGGED, moderatedById: user.sub },
-    });
+    if (review.moderationStatus === 'REMOVED' || review.moderationStatus === 'FLAGGED')
+      throw new ConflictException('Review already moderated. Refresh the queue.');
+
+    const updated = await this.prisma.review
+      .update({
+        where: { id, ...this.reviewScope(user), moderationStatus: review.moderationStatus },
+        data: { moderationStatus: ReviewModerationStatus.FLAGGED, moderatedById: user.sub },
+      })
+      .catch((error: unknown) => {
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'P2025')
+          throw new ConflictException('Review changed. Refresh the queue.');
+        throw error;
+      });
     return { data: updated, message: 'Review flagged' };
   }
 
@@ -931,8 +971,13 @@ export class ModerationService {
       }),
       this.prisma.userBanAppeal.count({ where }),
     ]);
+    const bans = await this.prisma.userBan.findMany({
+      where: { id: { in: items.map((item) => item.banId) }, ...(await this.ownerScope(user)) },
+      select: { id: true, reason: true, userId: true, userType: true, liftedAt: true },
+    });
+    const byId = new Map(bans.map((b) => [b.id, b]));
     return {
-      data: items,
+      data: items.map((item) => ({ ...item, ban: byId.get(item.banId) ?? null })),
       meta: {
         page,
         pageSize,
@@ -958,10 +1003,14 @@ export class ModerationService {
       where: { id, ...(await this.appealScope(user)) },
     });
     if (!appeal) throw new NotFoundException('Appeal not found');
+    if (appeal.status !== 'OPEN' && appeal.status !== 'REVIEWING')
+      throw new ConflictException('This appeal was already decided.');
+    if (dto.status === 'APPROVED' && !dto.reviewNote?.trim())
+      throw new BadRequestException('Explain why the ban should be lifted.');
 
     const { updated, liftedBan } = await this.prisma.$transaction(async (tx: any) => {
       const result = await tx.userBanAppeal.update({
-        where: { id },
+        where: { id, status: appeal.status },
         data: {
           status: dto.status,
           reviewerId: user.sub,
@@ -973,7 +1022,7 @@ export class ModerationService {
       let banRecord: any = null;
       if (dto.status === AppealStatus.APPROVED) {
         await tx.userBan.update({
-          where: { id: appeal.banId },
+          where: { id: appeal.banId, liftedAt: null },
           data: {
             liftedAt: new Date(),
             liftedById: user.sub,
@@ -982,23 +1031,38 @@ export class ModerationService {
         });
 
         banRecord = await tx.userBan.findUnique({ where: { id: appeal.banId } });
-        if (banRecord) {
-          const userUpdate: any = { status: 'ACTIVE' };
-          if (banRecord.userType === 'CUSTOMER') {
-            await tx.customer
-              .update({ where: { id: banRecord.userId }, data: userUpdate })
-              .catch(() => {});
-          } else if (banRecord.userType === 'COMPANION') {
-            await tx.companion
-              .update({ where: { id: banRecord.userId }, data: userUpdate })
-              .catch(() => {});
-          }
-        }
+        if (!banRecord) throw new NotFoundException('Ban not found');
+        const now = new Date();
+        const otherBan = await tx.userBan.findFirst({
+          where: {
+            id: { not: appeal.banId },
+            userId: banRecord.userId,
+            userType: banRecord.userType,
+            liftedAt: null,
+            startsAt: { lte: now },
+            OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+          },
+        });
+        if (otherBan)
+          throw new ConflictException(
+            'Another active ban exists. Review all restrictions before lifting.',
+          );
+        const change = {
+          where: {
+            id: banRecord.userId,
+            status: banRecord.bannedById === 'system' ? { in: ['BANNED', 'SUSPENDED'] } : 'BANNED',
+          },
+          data: { status: 'ACTIVE' },
+        };
+        if (banRecord.userType === 'CUSTOMER') await tx.customer.update(change);
+        else if (banRecord.userType === 'COMPANION') await tx.companion.update(change);
+        else throw new BadRequestException('Unsupported account type');
       }
 
       return { updated: result, liftedBan: banRecord };
     });
 
+    let downstreamSynced = false;
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET || '';
     if (dto.status === AppealStatus.APPROVED && liftedBan && internalSecret) {
       const liftNote = dto.reviewNote || 'Your appeal was approved by Trust & Safety.';
@@ -1006,7 +1070,7 @@ export class ModerationService {
         const customerApiUrl = (
           process.env.CUSTOMER_API_URL || 'http://customer-backend:4002'
         ).replace(/\/+$/, '');
-        await fetch(
+        downstreamSynced = await fetch(
           `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(liftedBan.userId)}/ban`,
           {
             method: 'POST',
@@ -1017,12 +1081,14 @@ export class ModerationService {
             body: JSON.stringify({ isBanned: false, reason: liftNote }),
             signal: AbortSignal.timeout(12000),
           },
-        ).catch(() => {});
+        )
+          .then((res) => res.ok)
+          .catch(() => false);
       } else if (liftedBan.userType === 'COMPANION') {
         const companionApiUrl = (
           process.env.COMPANION_API_URL || 'http://companion-backend:4001'
         ).replace(/\/+$/, '');
-        await fetch(
+        downstreamSynced = await fetch(
           `${companionApiUrl}/api/v1/internal/companions/${encodeURIComponent(liftedBan.userId)}/ban`,
           {
             method: 'POST',
@@ -1033,11 +1099,13 @@ export class ModerationService {
             body: JSON.stringify({ isBanned: false, reason: liftNote }),
             signal: AbortSignal.timeout(12000),
           },
-        ).catch(() => {});
+        )
+          .then((res) => res.ok)
+          .catch(() => false);
       }
     }
 
-    return { data: updated, message: 'Appeal status updated' };
+    return { data: updated, meta: { downstreamSynced }, message: 'Appeal status updated' };
   }
 
   async addAppealNote(id: string, dto: AddAppealNoteDto, user: AuthStaffPayload) {

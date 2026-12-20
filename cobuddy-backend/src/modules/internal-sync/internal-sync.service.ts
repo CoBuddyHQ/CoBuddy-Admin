@@ -664,12 +664,8 @@ export class InternalSyncService {
         };
     const review = await this.prisma.review.upsert({
       where,
-      update: {
-        rating: Math.round(dto.rating),
-        text: dto.text,
-        tagCodes: dto.tagCodes || [],
-        moderationStatus: ReviewModerationStatus.APPROVED,
-      },
+      // Mobile retries cannot undo an Admin decision.
+      update: {},
       create: {
         bookingId: dto.bookingId,
         byCustomerId: dto.byCustomerId,
@@ -679,10 +675,17 @@ export class InternalSyncService {
         rating: Math.round(dto.rating),
         text: dto.text,
         tagCodes: dto.tagCodes || [],
-        moderationStatus: ReviewModerationStatus.APPROVED,
+        moderationStatus: ReviewModerationStatus.PENDING,
       },
     });
 
+    if (
+      review.rating !== Math.round(dto.rating) ||
+      (review.text ?? '') !== (dto.text ?? '') ||
+      JSON.stringify(review.tagCodes) !== JSON.stringify(dto.tagCodes ?? [])
+    ) {
+      throw new ConflictException('Review already submitted with different content.');
+    }
     return {
       success: true,
       message: 'Review successfully synchronized to Admin Database',
@@ -698,11 +701,25 @@ export class InternalSyncService {
     if (!['CUSTOMER', 'COMPANION'].includes(dto.applicantType)) {
       throw new BadRequestException('Applicant type must be CUSTOMER or COMPANION.');
     }
-    if (!dto.documentType?.trim() || !dto.selfieUrl?.trim()) {
+    if (
+      !dto.documentType?.trim() ||
+      // Provider-based companion verification can omit the document image.
+      (dto.applicantType === 'CUSTOMER' && !dto.idDocumentUrl?.trim()) ||
+      dto.idDocumentUrl?.trim().toLowerCase() === 'pending' ||
+      !dto.selfieUrl?.trim() ||
+      dto.selfieUrl.trim().toLowerCase() === 'pending'
+    ) {
       throw new BadRequestException(
         'Real document type, document URL, and selfie URL are required.',
       );
     }
+    const caseRef = dto.caseRef || ['VC', dto.applicantType, dto.applicantId].join('-');
+    const prior = await this.prisma.verificationCase.findUnique({ where: { caseRef } });
+    if (
+      prior &&
+      (prior.applicantId !== dto.applicantId || prior.applicantType !== dto.applicantType)
+    )
+      throw new ConflictException('Verification reference already in use.');
     const city = await this.resolveActiveCity(undefined, dto.cityName, false);
 
     // Ensure applicant exists in Admin DB so scope and names resolve
@@ -772,41 +789,55 @@ export class InternalSyncService {
       }
     }
 
-    const caseRef = dto.caseRef || `VC-${dto.applicantType}-${dto.applicantId}`;
-
-    const kycCase = await this.prisma.verificationCase.upsert({
-      where: { caseRef },
-      update: {
-        documentType: dto.documentType,
-        idDocumentUrl: dto.idDocumentUrl?.trim() || '',
-        selfieUrl: dto.selfieUrl,
-        backgroundDeclarationUrl: dto.backgroundDeclarationUrl || null,
-        status: VerificationStatus.PENDING_MANUAL_REVIEW,
-        submittedAt: new Date(),
-      },
-      create: {
-        caseRef,
-        applicantId: dto.applicantId,
-        applicantType: dto.applicantType as VerificationApplicantType,
-        documentType: dto.documentType,
-        idDocumentUrl: dto.idDocumentUrl?.trim() || '',
-        selfieUrl: dto.selfieUrl,
-        backgroundDeclarationUrl: dto.backgroundDeclarationUrl || null,
-        status: VerificationStatus.PENDING_MANUAL_REVIEW,
-        submittedAt: new Date(),
-      },
-    });
-
-    await this.prisma.verificationAuditEvent
-      .create({
-        data: {
-          caseId: kycCase.id,
+    const evidence = {
+      documentType: dto.documentType,
+      idDocumentUrl: dto.idDocumentUrl?.trim() || '',
+      selfieUrl: dto.selfieUrl!.trim(),
+      backgroundDeclarationUrl: dto.backgroundDeclarationUrl || null,
+    };
+    if (
+      prior &&
+      prior.idDocumentUrl === evidence.idDocumentUrl &&
+      prior.selfieUrl === evidence.selfieUrl &&
+      prior.documentType === evidence.documentType &&
+      prior.backgroundDeclarationUrl === evidence.backgroundDeclarationUrl
+    ) {
+      return { success: true, message: 'Verification already received', caseId: prior.id, caseRef };
+    }
+    const data = {
+      ...evidence,
+      status: VerificationStatus.PENDING_MANUAL_REVIEW,
+      submittedAt: new Date(),
+      auditTrail: {
+        create: {
           action: 'SUBMITTED',
           actor: 'MOBILE_APP',
-          notes: `Documents submitted via mobile onboarding`,
+          notes: 'Documents submitted via mobile onboarding',
         },
-      })
-      .catch(() => {});
+      },
+    };
+    const kycCase = prior
+      ? await this.prisma.verificationCase.update({
+          where: { id: prior.id, status: prior.status, submittedAt: prior.submittedAt },
+          data: {
+            ...data,
+            reviewNotes: null,
+            reviewedByStaffId: null,
+            decidedAt: null,
+            autoRunAt: null,
+            faceMatchScore: null,
+            livenessPass: null,
+            documentValid: null,
+          },
+        })
+      : await this.prisma.verificationCase.create({
+          data: {
+            ...data,
+            caseRef,
+            applicantId: dto.applicantId,
+            applicantType: dto.applicantType as VerificationApplicantType,
+          },
+        });
 
     return {
       success: true,
@@ -818,6 +849,8 @@ export class InternalSyncService {
 
   // ── S2S: Sync Companion Application Onboarding Pipeline ──
   async syncCompanionApplication(dto: SyncCompanionApplicationDto) {
+    if (!['SUBMITTED', 'PENDING'].includes((dto.applicationStatus || 'SUBMITTED').toUpperCase()))
+      throw new BadRequestException('Only new applications may be submitted.');
     this.logger.log(`[Admin S2S Sync] Syncing companion application for ${dto.companionId}`);
 
     const city = await this.resolveActiveCity(undefined, dto.cityName, true);
@@ -840,9 +873,6 @@ export class InternalSyncService {
       });
     }
 
-    let appStatus = (dto.applicationStatus || 'SUBMITTED').toUpperCase();
-    if (appStatus === 'PENDING') appStatus = 'SUBMITTED';
-    if (appStatus === 'IN_REVIEW') appStatus = 'SCREENING';
     const app = await this.prisma.companionApplication.upsert({
       where: { companionId: dto.companionId },
       update: {
@@ -851,7 +881,6 @@ export class InternalSyncService {
         phone: dto.phone,
         email: dto.email,
         cityId: city.id,
-        applicationStatus: appStatus,
         portfolioUrls: dto.portfolioUrls || [],
         cvUrl: dto.cvUrl || null,
       },
@@ -862,7 +891,7 @@ export class InternalSyncService {
         phone: dto.phone,
         email: dto.email,
         cityId: city.id,
-        applicationStatus: appStatus,
+        applicationStatus: 'SUBMITTED',
         portfolioUrls: dto.portfolioUrls || [],
         cvUrl: dto.cvUrl || null,
       },
@@ -1973,7 +2002,9 @@ export class InternalSyncService {
               select: { id: true, status: true },
             });
 
-      if (account?.status === 'ACTIVE') {
+      if (!account)
+        throw new NotFoundException('Account not synchronized for reactivation review.');
+      if (account.status === 'ACTIVE') {
         throw new BadRequestException(
           'Account is currently active and not eligible for a reactivation appeal.',
         );

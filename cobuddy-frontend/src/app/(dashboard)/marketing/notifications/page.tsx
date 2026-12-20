@@ -16,7 +16,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@tremor/react';
+import { useAuthStore } from '@/store/authStore';
+import { StaffRole } from '@/types/role.types';
+import { toast } from 'sonner';
+import { useQuery } from '@tanstack/react-query';
+import axios from '@/lib/api/client';
 import { Send } from 'lucide-react';
 import { useWorkflowOptions } from '@/lib/api/useWorkflowOptions';
 import { getLocalizedText } from '@/lib/i18n/getLocalizedText';
@@ -35,14 +39,47 @@ const FALLBACK_CATEGORIES = [
   { code: 'GENERAL', label: { en: 'General' } },
 ];
 
+function localTime(value: string) {
+  const d = new Date(value);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 export default function NotificationsPage() {
+  const user = useAuthStore((s) => s.user);
+  const scoped =
+    user &&
+    !user.roles.includes(StaffRole.SUPER_ADMIN) &&
+    (user.roles.includes(StaffRole.CITY_OPS_MANAGER) || !!user.cityScope?.length);
+  const [search, setSearch] = useState('');
+  const [visibility, setVisibility] = useState('all');
+  const { data: cities } = useQuery({
+    queryKey: ['workflow-cities'],
+    queryFn: async () =>
+      (
+        await axios.get<{ data: { id: string; name: { en?: string }; state: string }[] }>(
+          '/admin-options/cities',
+        )
+      ).data.data,
+  });
+  const audience = (n: PushNotification) =>
+    n.targetAudience === 'CITY_SPECIFIC'
+      ? 'Customers in ' +
+        (cities?.find((c) => c.id === n.targetCity)?.name.en || n.targetCity || 'unspecified city')
+      : n.targetAudience === 'COMPANIONS'
+        ? 'Companions'
+        : n.targetAudience === 'CUSTOMERS'
+          ? 'Customers'
+          : 'Customers and companions';
+  const expired = (n: PushNotification) => !!n.expiresAt && Date.parse(n.expiresAt) <= checkedAt;
+
   const {
     notifications,
+    checkedAt,
     config,
     isLoading,
     createNotification,
     isCreating,
     sendNow,
+    sending,
     updateAnnouncement,
     isUpdating,
     setPublished,
@@ -59,7 +96,7 @@ export default function NotificationsPage() {
     title: '',
     message: '',
     category: '',
-    targetAudience: 'ALL',
+    targetAudience: scoped ? 'CITY_SPECIFIC' : 'ALL',
     targetCity: '',
     status: 'DRAFT',
     scheduledFor: '',
@@ -70,6 +107,29 @@ export default function NotificationsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      !formData.title.trim() ||
+      !formData.message.trim() ||
+      !formData.category ||
+      (formData.targetAudience === 'CITY_SPECIFIC' && !formData.targetCity)
+    ) {
+      toast.error('Provide a title, message, category and the selected audience.');
+      return;
+    }
+    const scheduled = !editingAnnouncement && formData.status === 'SCHEDULED';
+    const sendTime = scheduled ? Date.parse(formData.scheduledFor) : Date.now();
+    if (
+      scheduled &&
+      (!config?.schedulingEnabled || !config.deliveryConfigured || !(sendTime > Date.now()))
+    ) {
+      toast.error('Choose an available future delivery time.');
+      return;
+    }
+    if (formData.expiresAt && !(Date.parse(formData.expiresAt) > sendTime)) {
+      toast.error('Expiry must be later than publication and delivery.');
+      return;
+    }
+
     try {
       const content = {
         title: formData.title,
@@ -77,7 +137,13 @@ export default function NotificationsPage() {
         category: formData.category,
         targetAudience: formData.targetAudience as PushNotification['targetAudience'],
         targetCity: formData.targetAudience === 'CITY_SPECIFIC' ? formData.targetCity : undefined,
-        expiresAt: formData.expiresAt ? new Date(formData.expiresAt).toISOString() : null,
+        expiresAt:
+          editingAnnouncement?.expiresAt &&
+          localTime(editingAnnouncement.expiresAt) === formData.expiresAt
+            ? editingAnnouncement.expiresAt
+            : formData.expiresAt
+              ? new Date(formData.expiresAt).toISOString()
+              : null,
       };
       if (editingAnnouncement) {
         await updateAnnouncement({ id: editingAnnouncement.id, announcement: content });
@@ -97,7 +163,7 @@ export default function NotificationsPage() {
       title: '',
       message: '',
       category: '',
-      targetAudience: 'ALL',
+      targetAudience: scoped ? 'CITY_SPECIFIC' : 'ALL',
       targetCity: '',
       status: 'DRAFT',
       scheduledFor: '',
@@ -114,20 +180,22 @@ export default function NotificationsPage() {
       targetAudience: announcement.targetAudience,
       targetCity: announcement.targetCity || '',
       status: announcement.status === 'SCHEDULED' ? 'SCHEDULED' : 'DRAFT',
-      scheduledFor: announcement.scheduledFor
-        ? new Date(announcement.scheduledFor).toISOString().slice(0, 16)
-        : '',
-      expiresAt: announcement.expiresAt
-        ? new Date(announcement.expiresAt).toISOString().slice(0, 16)
-        : '',
+      scheduledFor: announcement.scheduledFor ? localTime(announcement.scheduledFor) : '',
+      expiresAt: announcement.expiresAt ? localTime(announcement.expiresAt) : '',
     });
     setIsOpen(true);
   };
 
-  const filteredNotifications =
-    categoryFilter === 'ALL'
-      ? notifications
-      : notifications.filter((n) => n.category === categoryFilter);
+  const filteredNotifications = notifications.filter(
+    (n) =>
+      (categoryFilter === 'ALL' || n.category === categoryFilter) &&
+      (visibility === 'all' ||
+        visibility === (expired(n) ? 'expired' : n.isPublished ? 'published' : 'unpublished')) &&
+      [n.title, n.message, audience(n)]
+        .join(' ')
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
 
   const getCategoryLabel = (code: string) => {
     const cat = categories.find((c) => c.code === code);
@@ -140,7 +208,7 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Push Notifications & Triggers"
-        description="Compose announcements and track broadcast delivery."
+        description="Publish in-app campaigns separately from push delivery. City campaigns appear for eligible customers only."
         action={
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
@@ -169,7 +237,7 @@ export default function NotificationsPage() {
                   title: '',
                   message: '',
                   category: '',
-                  targetAudience: 'ALL',
+                  targetAudience: scoped ? 'CITY_SPECIFIC' : 'ALL',
                   targetCity: '',
                   status: 'DRAFT',
                   scheduledFor: '',
@@ -191,98 +259,108 @@ export default function NotificationsPage() {
         </TabsList>
 
         <TabsContent value="announcements" className="flex-1 overflow-auto min-h-0">
-          <div className="bg-background rounded-md border h-full overflow-auto p-4">
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell>Title</TableHeaderCell>
-                  <TableHeaderCell>Category</TableHeaderCell>
-                  <TableHeaderCell>Audience</TableHeaderCell>
-                  <TableHeaderCell>Message</TableHeaderCell>
-                  <TableHeaderCell>Status</TableHeaderCell>
-                  <TableHeaderCell>In-App Campaign</TableHeaderCell>
-                  <TableHeaderCell>Timing</TableHeaderCell>
-                  <TableHeaderCell>Action</TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredNotifications.map((n) => (
-                  <TableRow key={n.id}>
-                    <TableCell className="font-medium">{n.title}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{getCategoryLabel(n.category)}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      {n.targetAudience} {n.targetCity && `(${n.targetCity})`}
-                    </TableCell>
-                    <TableCell>
-                      <div className="max-w-xs truncate text-sm">{n.message}</div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          n.status === 'SENT'
-                            ? 'default'
-                            : n.status === 'SCHEDULED'
-                              ? 'secondary'
-                              : 'outline'
-                        }
-                      >
-                        {n.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={n.isPublished ? 'default' : 'outline'}>
-                        {n.isPublished ? 'Published' : 'Not published'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {n.status === 'SENT'
-                        ? new Date(n.sentAt!).toLocaleString()
-                        : n.status === 'SCHEDULED'
-                          ? `Sched: ${new Date(n.scheduledFor!).toLocaleString()}`
-                          : '-'}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={n.status === 'QUEUED' || n.status === 'SENDING' || isUpdating}
-                          onClick={() => editAnnouncement(n)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={
-                            isChangingPublication ||
-                            (!n.isPublished && n.targetAudience === 'CITY_SPECIFIC')
-                          }
-                          onClick={() => setPublished({ id: n.id, isPublished: !n.isPublished })}
-                        >
-                          {n.isPublished ? 'Unpublish' : 'Publish in app'}
-                        </Button>
-                        {(n.status === 'DRAFT' || n.status === 'SCHEDULED') && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={!config?.deliveryConfigured}
-                            onClick={() => {
-                              if (window.confirm('Send this broadcast to its selected audience?'))
-                                sendNow(n.id);
-                            }}
-                          >
-                            <Send className="w-4 h-4 mr-2" /> Send push
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <div className="space-y-4 pb-6">
+            <div className="flex flex-wrap gap-3">
+              <Input
+                aria-label="Search campaigns"
+                placeholder="Search title, message or audience"
+                className="min-w-40 flex-1"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <select
+                className="rounded-md border bg-background px-3 py-2 text-sm"
+                aria-label="Campaign visibility"
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value)}
+              >
+                <option value="all">All campaigns</option>
+                <option value="published">Published</option>
+                <option value="unpublished">Unpublished</option>
+                <option value="expired">Expired</option>
+              </select>
+            </div>
+            {filteredNotifications.length === 0 && (
+              <p role="status" className="rounded-xl border p-8 text-center">
+                No matching campaigns.
+              </p>
+            )}
+            {filteredNotifications.map((n) => (
+              <article key={n.id} className="space-y-3 rounded-xl border bg-card p-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={n.isPublished && !expired(n) ? 'default' : 'outline'}>
+                    {expired(n) ? 'Expired' : n.isPublished ? 'Published' : 'Not published'}
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    {getCategoryLabel(n.category)} · {audience(n)}
+                  </span>
+                </div>
+                <h2 className="break-words text-lg font-semibold">{n.title}</h2>
+                <p className="whitespace-pre-wrap break-words text-sm">{n.message}</p>
+                <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
+                  <p>
+                    In app ·{' '}
+                    {n.expiresAt
+                      ? 'Expires ' + new Date(n.expiresAt).toLocaleString()
+                      : 'No expiry'}
+                  </p>
+                  <p>
+                    Push · {n.status}{' '}
+                    {n.status === 'SENT' && n.sentAt
+                      ? new Date(n.sentAt).toLocaleString()
+                      : n.status === 'SCHEDULED' && n.scheduledFor
+                        ? new Date(n.scheduledFor).toLocaleString()
+                        : ''}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={n.status === 'QUEUED' || n.status === 'SENDING' || isUpdating}
+                    onClick={() => editAnnouncement(n)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      isChangingPublication ||
+                      (!n.isPublished &&
+                        (expired(n) || (n.targetAudience === 'CITY_SPECIFIC' && !n.targetCity)))
+                    }
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          (n.isPublished ? 'Unpublish ' : 'Publish ') +
+                            n.title +
+                            ' for ' +
+                            audience(n) +
+                            '?',
+                        )
+                      )
+                        setPublished({ id: n.id, isPublished: !n.isPublished });
+                    }}
+                  >
+                    {n.isPublished ? 'Unpublish' : 'Publish in app'}
+                  </Button>
+                  {(n.status === 'DRAFT' || n.status === 'SCHEDULED') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={sending || !config?.deliveryConfigured || expired(n)}
+                      onClick={() => {
+                        if (window.confirm('Send this broadcast to its selected audience?'))
+                          sendNow(n.id);
+                      }}
+                    >
+                      <Send className="w-4 h-4 mr-2" /> Send push
+                    </Button>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         </TabsContent>
 
@@ -311,7 +389,7 @@ export default function NotificationsPage() {
               title: '',
               message: '',
               category: '',
-              targetAudience: 'ALL',
+              targetAudience: scoped ? 'CITY_SPECIFIC' : 'ALL',
               targetCity: '',
               status: 'DRAFT',
               scheduledFor: '',
@@ -320,7 +398,7 @@ export default function NotificationsPage() {
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingAnnouncement ? 'Edit Announcement' : 'Compose Announcement'}
@@ -328,8 +406,9 @@ export default function NotificationsPage() {
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4 pt-4">
             <div className="space-y-2">
-              <Label>Title</Label>
+              <Label htmlFor="campaign-title">Title</Label>
               <Input
+                id="campaign-title"
                 placeholder="Message title"
                 value={formData.title}
                 onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))}
@@ -337,8 +416,9 @@ export default function NotificationsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Message</Label>
+              <Label htmlFor="campaign-body">Message</Label>
               <Textarea
+                id="campaign-body"
                 placeholder="Type your message here..."
                 value={formData.message}
                 onChange={(e) => setFormData((p) => ({ ...p, message: e.target.value }))}
@@ -374,9 +454,13 @@ export default function NotificationsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Users</SelectItem>
-                  <SelectItem value="CUSTOMERS">Customers Only</SelectItem>
-                  <SelectItem value="COMPANIONS">Companions Only</SelectItem>
+                  {!scoped && (
+                    <>
+                      <SelectItem value="ALL">All Users</SelectItem>
+                      <SelectItem value="CUSTOMERS">Customers Only</SelectItem>
+                      <SelectItem value="COMPANIONS">Companions Only</SelectItem>
+                    </>
+                  )}
                   <SelectItem value="CITY_SPECIFIC">City Specific</SelectItem>
                 </SelectContent>
               </Select>
@@ -394,6 +478,7 @@ export default function NotificationsPage() {
               <Label>Expire at (optional)</Label>
               <Input
                 type="datetime-local"
+                aria-label="Campaign expiry"
                 value={formData.expiresAt}
                 onChange={(e) => setFormData((p) => ({ ...p, expiresAt: e.target.value }))}
               />
@@ -410,7 +495,12 @@ export default function NotificationsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="DRAFT">Save as Draft</SelectItem>
-                    <SelectItem value="SCHEDULED">Schedule for Later</SelectItem>
+                    <SelectItem
+                      value="SCHEDULED"
+                      disabled={!config?.deliveryConfigured || !config.schedulingEnabled}
+                    >
+                      Schedule for Later
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>

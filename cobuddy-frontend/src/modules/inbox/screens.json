@@ -1,0 +1,663 @@
+[
+  {
+    "app": "Customer",
+    "area": "Account settings",
+    "kind": "Self-service",
+    "route": "",
+    "action": "Personal settings, permissions and authentication are managed by the user.",
+    "screens": [
+      "LocationPermission",
+      "OTPVerification",
+      "PhoneLogin",
+      "Splash",
+      "Welcome",
+      "BasicProfileSetup",
+      "InterestSelection",
+      "LegalConsent",
+      "SafetyTutorial",
+      "AccountSettings",
+      "ActiveSessions",
+      "AppLock",
+      "AppPermissions",
+      "ChangeMobileNumber",
+      "DataCache",
+      "DeactivateAccount",
+      "LanguageSelection",
+      "LegalAgreements",
+      "ReferFriend",
+      "SettingsHub",
+      "SpokenLanguages"
+    ]
+  },
+  {
+    "app": "Customer",
+    "area": "Notifications",
+    "kind": "Self-service",
+    "route": "",
+    "action": "The app owns read status and notification preferences. Broadcasts do not manage this inbox.",
+    "screens": ["NotificationPermission", "Notifications", "NotificationPreferences"]
+  },
+  {
+    "app": "Customer",
+    "area": "Booking requests",
+    "kind": "Self-service",
+    "route": "",
+    "action": "The companion accepts, declines or proposes a time. Admin approval is not part of booking acceptance.",
+    "screens": [
+      "BookingActivitySelect",
+      "BookingSummary",
+      "BookingTimeSelect",
+      "LocationSelection",
+      "BookingAccepted",
+      "BookingCounterOffer",
+      "BookingDeclined",
+      "BookingRequestSent",
+      "ModifyBooking"
+    ]
+  },
+  {
+    "app": "Customer",
+    "area": "Venues",
+    "kind": "Configure",
+    "route": "/operations/venues",
+    "action": "Manage venue records. Verify availability in the mobile catalog.",
+    "screens": ["BookingVenueSelect"]
+  },
+  {
+    "app": "Customer",
+    "area": "Wallet and payments",
+    "kind": "Monitor",
+    "route": "/financial/escrow",
+    "action": "Reconcile funds. Payment methods and bank details stay with the user and provider.",
+    "screens": [
+      "Payment",
+      "TipGratuity",
+      "AddBankAccount",
+      "AddMoney",
+      "AddPaymentMethod",
+      "PaymentMethods",
+      "TransactionDetail",
+      "TransactionHistory",
+      "Wallet",
+      "WithdrawalMethods"
+    ]
+  },
+  {
+    "app": "Customer",
+    "area": "Session activity",
+    "kind": "Monitor",
+    "route": "/operations/active-sessions",
+    "action": "Check synced bookings and sessions. Verify actual start and end in both apps.",
+    "screens": [
+      "BookingDetail",
+      "BookingsList",
+      "ActiveSession",
+      "ArrivalCheckIn",
+      "SessionReminder"
+    ]
+  },
+  {
+    "app": "Customer",
+    "area": "Cancellations",
+    "kind": "Monitor",
+    "route": "/operations/cancelled-bookings",
+    "action": "Check cancellation records. Refunds require a separate decision.",
+    "screens": ["CancelBooking"]
+  },
+  {
+    "app": "Customer",
+    "area": "Disputes",
+    "kind": "Review",
+    "route": "/bookings/disputes",
+    "action": "Review booking disputes received in Admin. Refund processing is separate.",
+    "screens": ["DisputeRefund"]
+  },
+  {
+    "app": "Customer",
+    "area": "Chat and calls",
+    "kind": "Self-service",
+    "route": "",
+    "action": "Participants control their conversation. Escalate reported content separately.",
+    "screens": ["ChatList", "CompanionChat", "ConciergeChat", "IncomingCall", "VoiceCall"]
+  },
+  {
+    "app": "Customer",
+    "area": "Discovery",
+    "kind": "Configure",
+    "route": "/discovery/ranking-config",
+    "action": "Check ranking settings and listings. Profile visibility also depends on the mobile backend.",
+    "screens": ["CompanionProfile", "Discover"]
+  },
+  {
+    "app": "Customer",
+    "area": "Campaigns",
+    "kind": "Configure",
+    "route": "/marketing/notifications",
+    "action": "Publish or unpublish in-app announcements. Push delivery is a separate action.",
+    "screens": ["HomeDashboard"]
+  },
+  {
+    "app": "Customer",
+    "area": "Customer profile",
+    "kind": "Monitor",
+    "route": "/customers",
+    "action": "Check the matching directory record. Profile edits do not each create a review request.",
+    "screens": ["EditProfile", "Profile", "SavedProfiles"]
+  },
+  {
+    "app": "Customer",
+    "area": "Feedback",
+    "kind": "Review",
+    "route": "/moderation/reviews",
+    "action": "Approve or remove Admin review records. Check visibility separately in the mobile services.",
+    "screens": ["MyReviews", "CompanionReview", "PostSessionFeedback"]
+  },
+  {
+    "app": "Customer",
+    "area": "Safety incidents",
+    "kind": "Monitor",
+    "route": "/safety/incidents",
+    "action": "Check incident intake and evidence availability before escalation.",
+    "screens": ["IncidentReport"]
+  },
+  {
+    "app": "Customer",
+    "area": "Safety preferences",
+    "kind": "Self-service",
+    "route": "",
+    "action": "Contacts, timers and safety guidance are managed on mobile.",
+    "screens": ["SafetyGuidelines", "SafetySettings", "TrustedContacts"]
+  },
+  {
+    "app": "Customer",
+    "area": "Emergency response",
+    "kind": "Monitor",
+    "route": "/safety/sos-dashboard",
+    "action": "Check received alerts and response status. Delivery requires independent confirmation.",
+    "screens": ["SafetyHub"]
+  },
+  {
+    "app": "Customer",
+    "area": "Completed sessions",
+    "kind": "Monitor",
+    "route": "/operations/completed-bookings",
+    "action": "Check received completion records and booking history.",
+    "screens": ["SessionComplete"]
+  },
+  {
+    "app": "Customer",
+    "area": "Personal blocks",
+    "kind": "Self-service",
+    "route": "",
+    "action": "A user block is not a platform ban. Verify filtering across discovery and booking.",
+    "screens": ["BlockedUsers"]
+  },
+  {
+    "app": "Customer",
+    "area": "Privacy",
+    "kind": "Review",
+    "route": "/legal/data-privacy",
+    "action": "Check for a matching privacy request before acting on deletion or export.",
+    "screens": ["DeleteAccount"]
+  },
+  {
+    "app": "Customer",
+    "area": "Support",
+    "kind": "Review",
+    "route": "/support/tickets",
+    "action": "Assign, reply and resolve received tickets. Reading help articles creates no request.",
+    "screens": ["CreateSupportTicket", "HelpCenter", "SupportCenter", "SupportTicketDetail"]
+  },
+  {
+    "app": "Customer",
+    "area": "Account restrictions",
+    "kind": "Monitor",
+    "route": "/moderation/bans",
+    "action": "Check platform restrictions and ban history. For a reactivation request, open Appeals.",
+    "screens": [
+      "AccountDeactivated",
+      "AccountSuspended",
+      "AccountUnderManualReview",
+      "PolicyViolationNotice"
+    ]
+  },
+  {
+    "app": "Customer",
+    "area": "App availability",
+    "kind": "Monitor",
+    "route": "/system/app-configs",
+    "action": "Check deployment settings. Connectivity errors need device and API checks.",
+    "screens": ["ForceUpdate", "MaintenanceMode"]
+  },
+  {
+    "app": "Customer",
+    "area": "Local state",
+    "kind": "Self-service",
+    "route": "",
+    "action": "No separate approval queue.",
+    "screens": ["NetworkError"]
+  },
+  {
+    "app": "Customer",
+    "area": "Identity checks",
+    "kind": "Review",
+    "route": "/verification",
+    "action": "Approve, reject or record a request for new documents. Contact the applicant manually for resubmission.",
+    "screens": [
+      "DocumentVerification",
+      "KYCIntro",
+      "LivenessDetection",
+      "SelfieCapture",
+      "VerificationPending",
+      "VerificationProcessing",
+      "VerificationRejected",
+      "VerificationSuccess"
+    ]
+  },
+  {
+    "app": "Customer",
+    "area": "Payouts",
+    "kind": "Review",
+    "route": "/financial/payouts",
+    "action": "Check received payout requests and holds. Reconcile payment with the provider.",
+    "screens": ["WithdrawMoney"]
+  },
+  {
+    "app": "Companion",
+    "area": "Account restrictions",
+    "kind": "Monitor",
+    "route": "/moderation/bans",
+    "action": "Check platform restrictions and ban history. For a reactivation request, open Appeals.",
+    "screens": [
+      "AccountDeactivated",
+      "AccountSuspended",
+      "AccountUnderManualReview",
+      "PolicyViolationNotice"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Companion onboarding",
+    "kind": "Review",
+    "route": "/companion-applications",
+    "action": "Review submitted applications, assign a reviewer, waitlist, approve or reject. Drafts stay with the applicant.",
+    "screens": [
+      "ApplicationProgress",
+      "ApplicationReviewInfo",
+      "ApplicationSavedDraft",
+      "BasicDetails",
+      "BioIntroduction",
+      "BoundariesSafety",
+      "CityServiceArea",
+      "CommunicationActivityPreferences",
+      "CompanionPricing",
+      "EligibilityConfirmation",
+      "ExperienceCategories",
+      "InterestsPersonality",
+      "JourneyIntro",
+      "LanguagesSelection",
+      "ProfileApprovedPublished",
+      "ProfileCompletionChecklist",
+      "ProfileEditRejected",
+      "ProfilePhotoUpload",
+      "ProfileReviewPending",
+      "ProfileSetupIntro",
+      "PublicVenuePreference",
+      "SubmitProfileForApproval",
+      "WorkPreference"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Identity checks",
+    "kind": "Review",
+    "route": "/verification",
+    "action": "Approve, reject or record a request for new documents. Contact the applicant manually for resubmission.",
+    "screens": [
+      "AddressVerification",
+      "BackgroundDeclaration",
+      "GovernmentIDType",
+      "GovernmentIDUpload",
+      "LivenessDetection",
+      "ResubmitVerification",
+      "SelfieCapture",
+      "VerificationApproved",
+      "VerificationHub",
+      "VerificationPending",
+      "VerificationProcessing",
+      "VerificationRejected"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Account settings",
+    "kind": "Self-service",
+    "route": "",
+    "action": "Personal settings, permissions and authentication are managed by the user.",
+    "screens": [
+      "BiometricSetup",
+      "ConfirmPIN",
+      "CreatePIN",
+      "LanguageSelection",
+      "LocationPermission",
+      "OTPVerification",
+      "PhoneLogin",
+      "Splash",
+      "CompanionWelcome",
+      "RoleConfirmation",
+      "TermsConsent",
+      "AccessibilitySettings",
+      "AccountSettings",
+      "AppLanguageSettings",
+      "BankDetails",
+      "ChangePin",
+      "LegalAgreements",
+      "PolicyCenter",
+      "PrivacyControls"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Notifications",
+    "kind": "Self-service",
+    "route": "",
+    "action": "The app owns read status and notification preferences. Broadcasts do not manage this inbox.",
+    "screens": ["NotificationPermission", "NotificationCenter", "NotificationPreferences"]
+  },
+  {
+    "app": "Companion",
+    "area": "Booking requests",
+    "kind": "Self-service",
+    "route": "",
+    "action": "The companion accepts, declines or proposes a time. Admin approval is not part of booking acceptance.",
+    "screens": [
+      "AddAvailabilitySlot",
+      "AvailabilityCalendar",
+      "AvailabilityConflict",
+      "BlockTimeDayOff",
+      "EditAvailabilitySlot",
+      "LiveAvailabilityToggle",
+      "VacationMode",
+      "WeeklyRecurringAvailability",
+      "BookingAcceptConfirmation",
+      "BookingAcceptedSuccess",
+      "BookingDeclinedSuccess",
+      "BookingRejectReason",
+      "BookingRequestEmptyState",
+      "BookingRequestsFilter",
+      "BookingRequestsInbox",
+      "CustomerTrustSnapshot",
+      "ExpiredBookingRequest",
+      "NewBookingRequestDetail",
+      "SuggestDifferentTime"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Campaigns",
+    "kind": "Configure",
+    "route": "/marketing/notifications",
+    "action": "Publish or unpublish in-app announcements. Push delivery is a separate action.",
+    "screens": ["HomeDashboard", "ImportantAnnouncements"]
+  },
+  {
+    "app": "Companion",
+    "area": "Local state",
+    "kind": "Self-service",
+    "route": "",
+    "action": "No separate approval queue.",
+    "screens": [
+      "PerformanceInsights",
+      "QuickActions",
+      "TodayOverview",
+      "Placeholder",
+      "NetworkError"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Payouts",
+    "kind": "Review",
+    "route": "/financial/payouts",
+    "action": "Check received payout requests and holds. Reconcile payment with the provider.",
+    "screens": [
+      "CompletedPayouts",
+      "PayoutFailed",
+      "PayoutHistory",
+      "PayoutPending",
+      "PayoutRequest",
+      "PayoutReview",
+      "PayoutSuccess"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Wallet and payments",
+    "kind": "Monitor",
+    "route": "/financial/escrow",
+    "action": "Reconcile funds. Payment methods and bank details stay with the user and provider.",
+    "screens": [
+      "DailyEarningsBreakdown",
+      "EarningsDashboard",
+      "PendingEarnings",
+      "RefundPenaltyExplanation",
+      "TaxInvoiceDetails",
+      "TransactionDetail",
+      "WeeklyMonthlyEarnings"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Companion profile",
+    "kind": "Monitor",
+    "route": "/companions",
+    "action": "Check the matching directory record. Profile edits do not each create a review request.",
+    "screens": [
+      "BadgesAchievements",
+      "EditBasicProfile",
+      "EditBio",
+      "EditCategories",
+      "EditLanguages",
+      "EditPhotos",
+      "EditPricing",
+      "EditServiceAreas",
+      "GalleryPhotoManager",
+      "ProfilePreview",
+      "ServiceAreaMap",
+      "TravelRadiusPreference",
+      "CompanionProfile"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Feedback",
+    "kind": "Review",
+    "route": "/moderation/reviews",
+    "action": "Approve or remove Admin review records. Check visibility separately in the mobile services.",
+    "screens": ["ReviewDetail", "ReviewsDashboard", "CustomerRatingFeedback"]
+  },
+  {
+    "app": "Companion",
+    "area": "Trust scores",
+    "kind": "Monitor",
+    "route": "/trust-score",
+    "action": "Inspect the trust score record when available.",
+    "screens": ["TrustScoreDashboard", "TrustScoreImprovementTasks", "TrustScoreSummary"]
+  },
+  {
+    "app": "Companion",
+    "area": "Safety preferences",
+    "kind": "Self-service",
+    "route": "",
+    "action": "Contacts, timers and safety guidance are managed on mobile.",
+    "screens": [
+      "AddTrustedContact",
+      "EditTrustedContact",
+      "EmergencyContactSetup",
+      "PublicVenueRules",
+      "SafetyGuidelines",
+      "SafetyQuiz",
+      "SafetyTimer",
+      "TrustedContacts"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Personal blocks",
+    "kind": "Self-service",
+    "route": "",
+    "action": "A user block is not a platform ban. Verify filtering across discovery and booking.",
+    "screens": ["BlockCustomer"]
+  },
+  {
+    "app": "Companion",
+    "area": "Emergency response",
+    "kind": "Monitor",
+    "route": "/safety/sos-dashboard",
+    "action": "Check received alerts and response status. Delivery requires independent confirmation.",
+    "screens": ["CompanionSafetyHub", "SOSConfirmation", "SOS"]
+  },
+  {
+    "app": "Companion",
+    "area": "Safety incidents",
+    "kind": "Monitor",
+    "route": "/safety/incidents",
+    "action": "Check incident intake and evidence availability before escalation.",
+    "screens": ["IncidentEvidenceUpload", "IncidentReport", "IncidentSubmitted"]
+  },
+  {
+    "app": "Companion",
+    "area": "Reports",
+    "kind": "Review",
+    "route": "/moderation/reports",
+    "action": "Investigate synced reports and record a decision. A personal block is separate.",
+    "screens": ["ReportCustomer"]
+  },
+  {
+    "app": "Companion",
+    "area": "Session activity",
+    "kind": "Monitor",
+    "route": "/operations/active-sessions",
+    "action": "Check synced bookings and sessions. Verify actual start and end in both apps.",
+    "screens": [
+      "ActiveSession",
+      "ArrivalCheckIn",
+      "CustomerArrivalVerification",
+      "CustomerNoShow",
+      "CustomerProfileSafetySummary",
+      "DigitalSessionPass",
+      "EarlyEndSession",
+      "ExtendSessionConfirmation",
+      "ExtendSessionRequest",
+      "LiveLocationSharing",
+      "NavigationToVenue",
+      "PreArrival",
+      "SessionDetail",
+      "SessionPrepChecklist",
+      "SessionReminder",
+      "UpcomingSessions"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Cancellations",
+    "kind": "Monitor",
+    "route": "/operations/cancelled-bookings",
+    "action": "Check cancellation records. Refunds require a separate decision.",
+    "screens": ["CancelSessionRequest", "CancellationReason", "CancellationReviewPending"]
+  },
+  {
+    "app": "Companion",
+    "area": "Chat and calls",
+    "kind": "Self-service",
+    "route": "",
+    "action": "Participants control their conversation. Escalate reported content separately.",
+    "screens": ["InSessionCall", "InSessionChat", "IncomingCall"]
+  },
+  {
+    "app": "Companion",
+    "area": "Completed sessions",
+    "kind": "Monitor",
+    "route": "/operations/completed-bookings",
+    "action": "Check received completion records and booking history.",
+    "screens": ["PostSessionNotes", "SessionComplete"]
+  },
+  {
+    "app": "Companion",
+    "area": "Venues",
+    "kind": "Configure",
+    "route": "/operations/venues",
+    "action": "Manage venue records. Verify availability in the mobile catalog.",
+    "screens": ["VenueMeetingPointDetail"]
+  },
+  {
+    "app": "Companion",
+    "area": "Privacy",
+    "kind": "Review",
+    "route": "/legal/data-privacy",
+    "action": "Check for a matching privacy request before acting on deletion or export.",
+    "screens": ["DataDownload", "DeleteAccount"]
+  },
+  {
+    "app": "Companion",
+    "area": "Appeals",
+    "kind": "Review",
+    "route": "/moderation/appeals",
+    "action": "Check pending reactivation and ban appeals. Compare the original restriction with the appeal before deciding.",
+    "screens": ["AppealDecision", "AccountReactivationRequest"]
+  },
+  {
+    "app": "Companion",
+    "area": "Support",
+    "kind": "Review",
+    "route": "/support/tickets",
+    "action": "Assign, reply and resolve received tickets. Reading help articles creates no request.",
+    "screens": [
+      "CreateSupportTicket",
+      "HelpArticle",
+      "LiveSupportChat",
+      "SupportCenter",
+      "SupportTicketDetail"
+    ]
+  },
+  {
+    "app": "Companion",
+    "area": "Disputes",
+    "kind": "Review",
+    "route": "/bookings/disputes",
+    "action": "Review booking disputes received in Admin. Refund processing is separate.",
+    "screens": ["DisputeCenter", "DisputeDetail"]
+  },
+  {
+    "app": "Companion",
+    "area": "App availability",
+    "kind": "Monitor",
+    "route": "/system/app-configs",
+    "action": "Check deployment settings. Connectivity errors need device and API checks.",
+    "screens": ["ForceUpdate", "MaintenanceMode"]
+  },
+  {
+    "app": "Companion",
+    "area": "Training",
+    "kind": "Configure",
+    "route": "/platform-config/training",
+    "action": "Manage training content and check delivery in the companion app.",
+    "screens": ["TrainingCompleted", "TrainingHub", "TrainingLesson"]
+  },
+  {
+    "app": "Customer",
+    "area": "Appeals",
+    "kind": "Review",
+    "route": "/moderation/appeals",
+    "screens": ["AccountReactivationRequest"],
+    "action": "Check pending reactivation and ban appeals. Compare the original restriction with the appeal before deciding."
+  },
+  {
+    "app": "Companion",
+    "area": "Payment onboarding",
+    "kind": "Self-service",
+    "route": "",
+    "action": "Submitted through the companion account. Bank and tax verification requires separate provider confirmation.",
+    "screens": ["AddBankAccount", "BankAccountVerification", "PANTaxDetails", "UPIDetails"]
+  }
+]

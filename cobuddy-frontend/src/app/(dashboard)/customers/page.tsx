@@ -1,9 +1,19 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useCustomers } from '@/modules/customers/hooks/useCustomers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   Table,
   TableBody,
@@ -13,11 +23,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { ShieldAlert, Ban, CheckCircle } from 'lucide-react';
-
+import { ShieldAlert, Ban, CheckCircle, Search, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { PaginationControls } from '@/components/ui/pagination-controls';
 import { useAuthStore } from '@/store/authStore';
+import type { CustomerRecord } from '@/modules/customers/types';
 
 export default function CustomersPage() {
   const { customers, isLoading, updateStatus, meta, page, setPage, isError, refetch } =
@@ -25,28 +35,88 @@ export default function CustomersPage() {
   const canManage = useAuthStore((state) =>
     state.user?.roles.some((role) => ['SUPER_ADMIN', 'MODERATOR', 'SUPPORT_LEAD'].includes(role)),
   );
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED' | 'BANNED'>(
+    'ALL',
+  );
+  const [pendingAction, setPendingAction] = useState<{
+    customer: CustomerRecord;
+    nextStatus: 'ACTIVE' | 'SUSPENDED';
+  } | null>(null);
 
-  if (isLoading) return <div className="">Loading...</div>;
-  if (isError)
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return customers.filter((c) => {
+      if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.id.toLowerCase().includes(q)
+      );
+    });
+  }, [customers, search, statusFilter]);
+
+  if (isLoading) {
     return (
-      <div role="alert">
-        Could not load customers. <Button onClick={() => void refetch()}>Retry</Button>
+      <div className="flex min-h-64 items-center justify-center gap-2 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <span>Loading customers...</span>
       </div>
     );
+  }
+  if (isError) {
+    return (
+      <div
+        role="alert"
+        className="flex min-h-64 flex-col items-center justify-center gap-3 text-center"
+      >
+        <p className="text-sm text-destructive">Could not load customers.</p>
+        <Button onClick={() => void refetch()}>Retry</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Customer Directory"
-        description="Search and manage all customer accounts across the platform."
+        description="Search, inspect verification status, and manage customer accounts across the platform."
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle>All Customers</CardTitle>
-          <CardDescription>
-            View profiles, verification status, and manage account access.
-          </CardDescription>
+        <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>All Customers</CardTitle>
+            <CardDescription>
+              Showing {filtered.length} of {customers.length} customer(s) on this page.
+            </CardDescription>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, phone, email, ID..."
+                className="pl-9"
+                aria-label="Search customers"
+              />
+            </div>
+            <div className="flex gap-1 flex-wrap">
+              {(['ALL', 'ACTIVE', 'SUSPENDED', 'BANNED'] as const).map((status) => (
+                <Button
+                  key={status}
+                  size="sm"
+                  variant={statusFilter === status ? 'default' : 'outline'}
+                  onClick={() => setStatusFilter(status)}
+                >
+                  {status === 'ALL' ? 'All' : status}
+                </Button>
+              ))}
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <Table className="min-w-[950px]">
@@ -63,7 +133,7 @@ export default function CustomersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {customers.map((customer) => (
+              {filtered.map((customer) => (
                 <TableRow key={customer.id}>
                   <TableCell>
                     <Link
@@ -72,7 +142,12 @@ export default function CustomersPage() {
                     >
                       {customer.name}
                     </Link>
-                    <div className="text-xs text-muted-foreground">{customer.id}</div>
+                    <div
+                      className="text-xs text-muted-foreground truncate max-w-[180px]"
+                      title={customer.id}
+                    >
+                      {customer.id}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="text-sm">{customer.email}</div>
@@ -93,7 +168,7 @@ export default function CustomersPage() {
                     </Badge>
                   </TableCell>
                   <TableCell>{customer.totalBookings}</TableCell>
-                  <TableCell>₹{customer.walletBalance.toLocaleString()}</TableCell>
+                  <TableCell>₹{customer.walletBalance.toLocaleString('en-IN')}</TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-1 items-start">
                       <Badge
@@ -114,14 +189,14 @@ export default function CustomersPage() {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
                       {canManage ? (
                         customer.status === 'ACTIVE' ? (
                           <Button
                             variant="destructive"
                             size="sm"
-                            onClick={() => updateStatus({ id: customer.id, status: 'SUSPENDED' })}
+                            onClick={() => setPendingAction({ customer, nextStatus: 'SUSPENDED' })}
                             title="Suspend User"
                           >
                             <Ban className="h-4 w-4 mr-1" /> Suspend
@@ -130,7 +205,7 @@ export default function CustomersPage() {
                           <Button
                             variant="default"
                             size="sm"
-                            onClick={() => updateStatus({ id: customer.id, status: 'ACTIVE' })}
+                            onClick={() => setPendingAction({ customer, nextStatus: 'ACTIVE' })}
                             title="Restore User"
                           >
                             <CheckCircle className="h-4 w-4 mr-1" /> Restore
@@ -143,12 +218,53 @@ export default function CustomersPage() {
               ))}
             </TableBody>
           </Table>
-          {customers.length === 0 && (
-            <p className="py-4 text-sm text-muted-foreground">No customers found.</p>
+          {filtered.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              No customers match your current filter.
+            </p>
           )}
           <PaginationControls meta={meta} page={page} onPageChange={setPage} />
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(pendingAction)}
+        onOpenChange={(open) => !open && setPendingAction(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {pendingAction?.nextStatus === 'SUSPENDED'
+                ? 'Suspend Customer Account?'
+                : 'Restore Customer Account?'}
+            </DialogTitle>
+            <DialogDescription>
+              {pendingAction?.nextStatus === 'SUSPENDED'
+                ? `${pendingAction?.customer.name} will be signed out and blocked from booking until restored.`
+                : `${pendingAction?.customer.name} will regain access to the KoBuddy Customer app.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingAction(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant={pendingAction?.nextStatus === 'SUSPENDED' ? 'destructive' : 'default'}
+              onClick={() => {
+                if (pendingAction) {
+                  updateStatus({
+                    id: pendingAction.customer.id,
+                    status: pendingAction.nextStatus,
+                  });
+                }
+                setPendingAction(null);
+              }}
+            >
+              {pendingAction?.nextStatus === 'SUSPENDED' ? 'Confirm Suspend' : 'Confirm Restore'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

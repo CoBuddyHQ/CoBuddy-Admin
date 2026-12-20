@@ -29,8 +29,8 @@ import {
 
 export default function LiveSessionsPage() {
   const user = useAuthStore((state) => state.user);
-  const canViewLiveSafety = user ? hasPermission(user.roles, 'safety.liveSessions') : true;
-  const canEndSessions = user ? hasPermission(user.roles, 'ops.activeSessions') : false;
+  const canViewLiveSafety = user ? hasPermission(user.roles, 'live-sessions') : true;
+  const canEndSessions = user ? hasPermission(user.roles, 'active-sessions') : false;
 
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');

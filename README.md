@@ -346,3 +346,13 @@ cd ../cobuddy-frontend && npm test
 * **Docs Only**: No Admin code changes in this batch; aligned paired app links (`Customer v1.0.42`, `Companion v1.0.92`) with the Dec 21 validation audit, KYC card polish, Gallery multi-select, and Cashfree Bank Sync V2 pushes across the other KoBuddy repositories.
 * **Pending External Investigation**: Historical intermittent `"Error 403 - Forbidden"` HTML banner in Companion Applications / Verification Queue had 0 matches in Admin frontend/backend source and awaits an authorized live network trace.
 * **Dec 21 Companion OTP Sync**: Companion app updated to forward MSG91 `invisibleVerified` tokens for server-side `/otp/widget/verify`; Azure Customer/Companion backends deployed (`50673502550`, `50673512985`).
+
+---
+
+## 14. December 21, 2026 (Batch 2) — Control Center Dashboard, Command Palette, Sidebar Badges & Directory UX
+
+* **KoBuddy Admin Control Center (`/` — `src/app/(dashboard)/page.tsx`)**: Replaced blind `redirect('/verification')` (`src/app/page.tsx` removed) with a role-aware dashboard displaying live Pending Action Queue KPI cards, plain-English workflow shortcuts, and a transparent **Live Two-Way vs Partial Sync vs Pending Setup** status matrix.
+* **Working Quick Search (`Ctrl/Cmd+K`) & Sidebar Badges**: Added `CommandPalette.tsx` backed by shared `src/lib/navigation/adminMenu.ts` (wiring the dead `TopBar` search button); added live numeric pending badges (`Live SOS`, `Verification Queue`, `Tickets`, `SLA`) and `KB` mini-logo to `Sidebar.tsx` reusing `useStaffNotifications`.
+* **Permission & Directory Upgrades**: Fixed broken permission keys on `operations/active-sessions` (`active-sessions`) and `safety/live-sessions` (`live-sessions`, `active-sessions`); upgraded `customers` and `companions` pages with search, status filter chips, confirmation `Dialog` before Suspend/Restore, RBAC guard on Companions, and clean loading/retry states.
+* **Admin Backend (`sync-verification-case.dto.ts`)**: Made `idDocumentUrl` optional so DigiLocker-verified Companions without document image URLs sync into the Admin Verification Queue cleanly.
+* **Verification**: Frontend `next typegen` (`0`), `tsc --noEmit` (`0`), `eslint --max-warnings=0` (`0`), `prettier --check .` (`0`), `test:frontend` (**39/39 PASS**); Backend `tsc --noEmit` (`0`), `internal-sync` Jest (**1/1 suite, 14/14 PASS**). Published apps: [Customer v1.0.43](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.43) · [Companion v1.0.94](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.94).

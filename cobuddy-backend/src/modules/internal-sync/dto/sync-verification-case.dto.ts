@@ -31,7 +31,7 @@ export class SyncVerificationCaseDto {
   documentType?: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   idDocumentUrl?: string;
 
   @IsString()

@@ -337,4 +337,11 @@ cd ../cobuddy-frontend && npm test
 * **Awaited Downstream KYC Decisions (`6947875`)**: `companion-applications.service.ts` (`approve`/`reject`) and `verification.service.ts` now `await` S2S `verification-decision` calls, verify `res.ok`, log warnings on failure, and return sync confirmation flags.
 * **Verification & Reconciliation UI Hardening**: `EvidenceViewer.tsx` guards against `'pending'` / non-URL placeholder images (and hides `Reveal` when no real selfie URL exists). Financial reconciliation replaces fake `₹0` missing gateway amounts with `'Pending'`, adds a `Difference / Fee` column, empty state, and `disabled` lock while updating.
 * **Prettier CI & Verification**: Formatting fixed (`0cb6593`), Verify CI green (`50615875827`), Admin Backend deployed (`50615064812`), frontend unit tests **39/39 PASS**, backend KYC/verification tests **4/4 suites (63/63 PASS)**.
-* **Paired Apps**: [KoBuddy Customer v1.0.42](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.42) · [KoBuddy Companion v1.0.90](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.90) · [Org README](https://github.com/CoBuddyHQ/.github).
+* **Paired Apps**: [KoBuddy Customer v1.0.42](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.42) · [KoBuddy Companion v1.0.92](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.92) · [Org README](https://github.com/CoBuddyHQ/.github).
+
+---
+
+## 13. December 21, 2026 Update — Cross-Repo Sync & Doc Alignment
+
+* **Docs Only**: No Admin code changes in this batch; aligned paired app links (`Customer v1.0.42`, `Companion v1.0.92`) with the Dec 21 validation audit, KYC card polish, Gallery multi-select, and Cashfree Bank Sync V2 pushes across the other KoBuddy repositories.
+* **Pending External Investigation**: Historical intermittent `"Error 403 - Forbidden"` HTML banner in Companion Applications / Verification Queue had 0 matches in Admin frontend/backend source and awaits an authorized live network trace.

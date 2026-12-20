@@ -133,7 +133,7 @@ export default function LoginPage() {
               <Shield className="h-6 w-6 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold tracking-tight">CoBuddy Admin</CardTitle>
+          <CardTitle className="text-2xl font-bold tracking-tight">KoBuddy Admin</CardTitle>
           <CardDescription>
             {step === 'CREDENTIALS'
               ? 'Enter your credentials to access the admin panel'

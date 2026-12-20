@@ -5,8 +5,8 @@ import { ReactQueryProvider } from '@/components/providers/ReactQueryProvider';
 import { Toaster } from '@/components/ui/sonner';
 
 export const metadata: Metadata = {
-  title: 'CoBuddy Admin Panel',
-  description: 'Internal admin dashboard for CoBuddy',
+  title: 'KoBuddy Admin Panel',
+  description: 'Internal admin dashboard for KoBuddy',
   robots: { index: false, follow: false },
 };
 

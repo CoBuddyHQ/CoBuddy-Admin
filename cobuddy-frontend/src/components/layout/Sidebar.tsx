@@ -359,7 +359,7 @@ export function Sidebar() {
       <div className="flex h-14 items-center justify-between px-4 border-b">
         {!sidebarCollapsed && (
           <>
-            <span className="hidden md:inline font-bold text-lg">CoBuddy Admin</span>
+            <span className="hidden md:inline font-bold text-lg">KoBuddy Admin</span>
             <span className="md:hidden font-bold text-lg">CB</span>
           </>
         )}

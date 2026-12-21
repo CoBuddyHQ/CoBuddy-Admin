@@ -364,3 +364,10 @@ cd ../cobuddy-frontend && npm test
 
 * **Docs Only**: Synced Admin docs with merged **PR #11** (`feat/mobile-operations-inbox` — Role-Based Request Inbox + 275-screen guide + moderation/appeal/campaign guards) and published ABI-split APKs: [Customer v1.0.49](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.49) (run `50742995620` **success**, ARM64 `44.71 MB` / x86_64 `49.22 MB` / Universal `130.81 MB`) · [Companion v1.0.103](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.103) (run `50743017463` **success**, ARM64 `47.32 MB` / x86_64 `51.67 MB` / Universal `135.24 MB`).
 * **Paired Mobile/Backend Batch 3 Releases**: Full-app live Dark/Light theme, `FLAG_SECURE` screenshot blocking removed, Biometric App Lock fixes, reorganized Settings, and `CallForegroundService` + Bluetooth/earpiece/WebRTC calling fixes live across mobile & Azure backend deploys (`50742969401`, `50742977870`). *(Note: `Sidebar.tsx` currently shows `CB / CoBuddy Admin` after PR #11 merge.)*
+
+---
+
+## 16. December 21, 2026 (Batch 4) — Cross-Repo Sync (v1.0.50 / v1.0.104)
+
+* **Docs Only**: Synced Admin docs with published ABI-split APKs: [Customer v1.0.50](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.50) (run `50750774625` **success**, ARM64 `44.74 MB` / x86_64 `49.25 MB` / Universal `130.84 MB`) · [Companion v1.0.104](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.104) (run `50750786933` **success**, ARM64 `47.36 MB` / x86_64 `51.71 MB` / Universal `135.29 MB`).
+* **Paired Mobile/Backend Batch 4 Releases**: Companion media origin & avatar fixes, multi-device session revocation (`ActiveSessionsScreen`), chat delivered/read blue ticks + edit/unsend, WebRTC audio race & FGS crash fixes + notification Return-to-Call, redesigned Companion calling UI/UX, **Video Calling**, Companion `AppPermissionsScreen`, and caching/DB-index/polling latency optimizations across mobile & Azure backend deploys (`50751176518`, `50751186666`).

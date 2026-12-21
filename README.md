@@ -371,3 +371,9 @@ cd ../cobuddy-frontend && npm test
 
 * **Docs Only**: Synced Admin docs with published ABI-split APKs: [Customer v1.0.50](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.50) (run `50750774625` **success**, ARM64 `44.74 MB` / x86_64 `49.25 MB` / Universal `130.84 MB`) · [Companion v1.0.104](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.104) (run `50750786933` **success**, ARM64 `47.36 MB` / x86_64 `51.71 MB` / Universal `135.29 MB`).
 * **Paired Mobile/Backend Batch 4 Releases**: Companion media origin & avatar fixes, multi-device session revocation (`ActiveSessionsScreen`), chat delivered/read blue ticks + edit/unsend, WebRTC audio race & FGS crash fixes + notification Return-to-Call, redesigned Companion calling UI/UX, **Video Calling**, Companion `AppPermissionsScreen`, and caching/DB-index/polling latency optimizations across mobile & Azure backend deploys (`50751176518`, `50751186666`).
+
+---
+
+## 17. December 21, 2026 (Batch 4.1) — Cross-Repo Sync (v1.0.51 / v1.0.105, Video Calling Removed)
+
+* **Docs Only**: Synced Admin docs with audio-only releases [Customer v1.0.51](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.51) (run `50755154072` **success**, ARM64 `44.73 MB` / x86_64 `49.23 MB` / Universal `130.83 MB`) · [Companion v1.0.105](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.105) (run `50755164094` **success**, ARM64 `47.35 MB` / x86_64 `51.70 MB` / Universal `135.27 MB`) · Azure backend deploys `50755133894`, `50755142639` (**success**).

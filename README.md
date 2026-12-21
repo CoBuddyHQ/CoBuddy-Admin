@@ -356,3 +356,11 @@ cd ../cobuddy-frontend && npm test
 * **Permission & Directory Upgrades**: Fixed broken permission keys on `operations/active-sessions` (`active-sessions`) and `safety/live-sessions` (`live-sessions`, `active-sessions`); upgraded `customers` and `companions` pages with search, status filter chips, confirmation `Dialog` before Suspend/Restore, RBAC guard on Companions, and clean loading/retry states.
 * **Admin Backend (`sync-verification-case.dto.ts`)**: Made `idDocumentUrl` optional so DigiLocker-verified Companions without document image URLs sync into the Admin Verification Queue cleanly.
 * **Verification**: Frontend `next typegen` (`0`), `tsc --noEmit` (`0`), `eslint --max-warnings=0` (`0`), `prettier --check .` (`0`), `test:frontend` (**39/39 PASS**); Backend `tsc --noEmit` (`0`), `internal-sync` Jest (**1/1 suite, 14/14 PASS**); Backend deploy `50679563566` (**success**). Published apps: [Customer v1.0.44](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.44) · [Companion v1.0.99](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.99) (run `50729446166` **success**). Open PR [#11](https://github.com/CoBuddyHQ/CoBuddy-Admin/pull/11) passes GitHub `Verify` (Vercel preview failed; branding merge review pending).
+
+
+---
+
+## 15. December 21, 2026 (Batch 3) — Cross-Repo Sync (PR #11 Merged, v1.0.48 / v1.0.101)
+
+* **Docs Only**: Synced Admin docs with merged **PR #11** (`feat/mobile-operations-inbox` — Role-Based Request Inbox + 275-screen guide + moderation/appeal/campaign guards) and currently published ABI-split APKs: [Customer v1.0.48](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.48) (ARM64 `44.73 MB` / x86_64 `49.23 MB` / Universal `130.83 MB`) · [Companion v1.0.101](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.101) (ARM64 `47.35 MB` / x86_64 `51.69 MB` / Universal `135.27 MB`).
+* **Paired Mobile/Backend Batch 3 Pushes**: Full-app live Dark/Light theme, `FLAG_SECURE` screenshot blocking removed, Biometric App Lock fixes, reorganized Settings, and `CallForegroundService` + Bluetooth/earpiece/WebRTC calling fixes pushed across mobile & backend repos. *(Note: `Sidebar.tsx` currently shows `CB / CoBuddy Admin` after PR #11 merge.)*

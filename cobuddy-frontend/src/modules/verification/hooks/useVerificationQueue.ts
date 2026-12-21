@@ -4,18 +4,20 @@ import type { VerificationFilter } from '../types';
 
 export const useVerificationQueue = ({
   status,
+  applicantType,
   page = 1,
   pageSize = 20,
   enabled = true,
 }: {
+  applicantType?: string;
   status?: VerificationFilter;
   page?: number;
   pageSize?: number;
   enabled?: boolean;
 } = {}) => {
   const query = useQuery({
-    queryKey: ['verification-cases', status, page, pageSize],
-    queryFn: () => verificationApi.getCases(status, page, pageSize),
+    queryKey: ['verification-cases', status, page, pageSize, applicantType],
+    queryFn: () => verificationApi.getCases(status, page, pageSize, applicantType),
     enabled,
   });
 

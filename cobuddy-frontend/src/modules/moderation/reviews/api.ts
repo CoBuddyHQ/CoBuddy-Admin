@@ -10,14 +10,20 @@ const mapReview = (item: any): ReviewItem => ({
   tags: item.tagCodes ?? [],
   flagReason: item.moderationNote,
   timestamp: item.createdAt,
-  status: item.moderationStatus === 'PENDING' ? 'PENDING_REVIEW' : item.moderationStatus,
+  status: item.moderationStatus,
 });
 
 export const reviewsApi = {
-  getReviews: async (): Promise<ReviewItem[]> => {
-    const res = await axios.get('/moderation/reviews', { params: { page: 1, pageSize: 100 } });
-    const items = res.data.data?.data ?? res.data.data ?? [];
-    return items.map(mapReview);
+  getReviews: async (page: number, status: ReviewItem['status'] | 'ALL') => {
+    const res = await axios.get('/moderation/reviews', {
+      params: { page, pageSize: 20, status: status === 'ALL' ? undefined : status },
+    });
+    if (!Array.isArray(res.data.data) || !Number.isInteger(res.data.meta?.totalPages))
+      throw new Error('Invalid reviews response');
+    return {
+      items: res.data.data.map(mapReview) as ReviewItem[],
+      pages: Math.max(1, res.data.meta.totalPages),
+    };
   },
   moderateReview: async (
     id: string,
@@ -25,10 +31,10 @@ export const reviewsApi = {
     warning?: string,
   ): Promise<void> => {
     if (action === 'APPROVE') {
-      await axios.post(`/moderation/reviews/${id}/approve`);
+      await axios.post(`/moderation/reviews/${encodeURIComponent(id)}/approve`);
     } else {
-      await axios.post(`/moderation/reviews/${id}/remove`, {
-        reason: warning ?? 'Policy violation',
+      await axios.post(`/moderation/reviews/${encodeURIComponent(id)}/remove`, {
+        reason: warning?.trim(),
       });
     }
   },

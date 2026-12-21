@@ -43,10 +43,15 @@ export const useCompanionApplicationDetail = (id: string) => {
   const decisionMutation = useMutation({
     mutationFn: (payload: ApplicationDecisionPayload) => companionAppApi.submitDecision(payload),
     meta: { workflow: true },
-    onSuccess: (application) => {
+    onSuccess: (application, payload) => {
       queryClient.setQueryData(['companion-applications', id], application);
       queryClient.invalidateQueries({ queryKey: ['companion-applications'] });
-      toast.success('Decision submitted');
+      if (
+        (payload.decision === 'APPROVE' || payload.decision === 'REJECT') &&
+        application.companionSynced !== true
+      )
+        toast.warning('Decision saved in Admin. Companion sync unconfirmed.');
+      else toast.success('Decision submitted');
     },
   });
 

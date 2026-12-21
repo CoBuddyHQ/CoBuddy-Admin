@@ -18,7 +18,8 @@ export default function ReportDetailPage() {
   const reportId = params.reportId as string;
   const { user } = useAuthStore();
 
-  const { detail, isLoading, updateStatus, isUpdating, assignToMe } = useReportDetail(reportId);
+  const { detail, isError, refetch, isLoading, updateStatus, isUpdating, assignToMe } =
+    useReportDetail(reportId);
 
   const [isNoteOpen, setIsNoteOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<'INVESTIGATING' | 'RESOLVED' | 'ESCALATED'>(
@@ -27,11 +28,22 @@ export default function ReportDetailPage() {
   const [note, setNote] = useState('');
   const [selectedEvidence, setSelectedEvidence] = useState<string | null>(null);
 
+  if (isError)
+    return (
+      <p role="alert">
+        Could not load this report. <Button onClick={() => void refetch()}>Retry</Button>
+      </p>
+    );
   if (isLoading || !detail) return <div className="">Loading details...</div>;
 
-  const handleUpdate = (e: React.FormEvent) => {
+  const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateStatus({ status: newStatus, note });
+    if (!note.trim() || isUpdating) return;
+    try {
+      await updateStatus({ status: newStatus, note: note.trim() });
+    } catch {
+      return;
+    }
     setIsNoteOpen(false);
     setNote('');
   };
@@ -45,15 +57,16 @@ export default function ReportDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4 mb-4 shrink-0">
+      <div className="flex flex-wrap items-center gap-4 mb-4 shrink-0">
         <Button variant="ghost" size="icon" onClick={() => router.push('/moderation/reports')}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <PageHeader
+          className="min-w-0 flex-1 space-y-3 break-all"
           title={`Report: ${detail.id}`}
           description={`Category: ${detail.category}`}
           action={
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               {!detail.assignedTo ? (
                 <Button variant="outline" size="sm" onClick={() => assignToMe({ id: detail.id })}>
                   Assign to Me
@@ -65,7 +78,7 @@ export default function ReportDetailPage() {
                 </div>
               )}
               {detail.status !== 'RESOLVED' ? (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={() => openNoteDialog('INVESTIGATING')}>
                     Mark Investigating
                   </Button>
@@ -89,9 +102,19 @@ export default function ReportDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle>Report Details</CardTitle>
+              <div className="flex flex-wrap gap-2">
+                <Badge>{detail.status}</Badge>
+                <Badge variant="outline">
+                  {detail.reportedUserBanStatus === 'BANNED'
+                    ? 'Banned'
+                    : detail.reportedUserBanStatus === 'ACTIVE'
+                      ? 'No active ban'
+                      : 'Ban status unavailable'}
+                </Badge>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="grid sm:grid-cols-2 break-all gap-4 text-sm">
                 <div>
                   <span className="text-muted-foreground">Reporter:</span>
                   <div className="flex items-center gap-2 mt-1">
@@ -107,13 +130,11 @@ export default function ReportDetailPage() {
                   </div>
                 </div>
                 {detail.bookingId && (
-                  <div className="col-span-2">
+                  <div className="sm:col-span-2">
                     <span className="text-muted-foreground">Related Booking:</span>
                     <div className="flex items-center gap-2 mt-1">
                       <FileText className="h-4 w-4" />{' '}
-                      <span className="font-medium text-primary cursor-pointer hover:underline">
-                        {detail.bookingId}
-                      </span>
+                      <span className="font-medium text-primary">{detail.bookingId}</span>
                     </div>
                   </div>
                 )}

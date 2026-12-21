@@ -47,16 +47,16 @@ export function Sidebar() {
           <>
             <Link href="/" className="hidden md:flex items-center gap-2">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-500/30">
-                KB
+                CB
               </span>
-              <span className="font-bold text-base">KoBuddy Admin</span>
+              <span className="font-bold text-base">CoBuddy Admin</span>
             </Link>
             <Link
               href="/"
               className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-500/30 mx-auto"
-              aria-label="KoBuddy Admin Home"
+              aria-label="CoBuddy Admin Home"
             >
-              KB
+              CB
             </Link>
           </>
         )}
@@ -64,9 +64,9 @@ export function Sidebar() {
           <Link
             href="/"
             className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-500/30 mx-auto"
-            aria-label="KoBuddy Admin Home"
+            aria-label="CoBuddy Admin Home"
           >
-            KB
+            CB
           </Link>
         )}
       </div>

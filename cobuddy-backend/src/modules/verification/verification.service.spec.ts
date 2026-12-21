@@ -64,6 +64,7 @@ describe('Verification manual decision integrity', () => {
   ) {
     const row = {
       id: 'case-1',
+      submittedAt: new Date('2026-01-01'),
       applicantId: 'applicant-1',
       applicantType,
       status,
@@ -110,7 +111,11 @@ describe('Verification manual decision integrity', () => {
     );
     expect(tx.verificationCase.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'case-1', status: VerificationStatus.PENDING_MANUAL_REVIEW },
+        where: {
+          id: 'case-1',
+          status: VerificationStatus.PENDING_MANUAL_REVIEW,
+          submittedAt: new Date('2026-01-01'),
+        },
       }),
     );
     expect(tx.verificationAuditEvent.create).not.toHaveBeenCalled();
@@ -167,11 +172,18 @@ describe('Verification manual decision integrity', () => {
 
   it('records a resubmission request without claiming the applicant passed or failed', async () => {
     const { service, tx } = setup();
-    await service.decideCase(
+    const outbound = jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValue(new Error('unexpected outbound request'));
+    const result = await service.decideCase(
       'case-1',
       { decision: 'REQUEST_RESUBMISSION', reason: 'Document unreadable' },
       user,
     );
+    const calls = outbound.mock.calls.length;
+    outbound.mockRestore();
+    expect(calls).toBe(0);
+    expect(result.meta.downstreamSynced).toBe(false);
     expect(tx.verificationCase.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({

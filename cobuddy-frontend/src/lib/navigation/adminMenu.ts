@@ -40,6 +40,7 @@ import {
   Sliders,
   Calendar,
   Home,
+  Inbox,
 } from 'lucide-react';
 
 export interface AdminMenuItem {
@@ -64,6 +65,10 @@ export const ADMIN_HOME_ITEM: AdminMenuItem = {
 };
 
 export const MENU_GROUPS: AdminMenuGroup[] = [
+  {
+    title: 'WORKSPACE',
+    items: [{ name: 'Request inbox', path: '/inbox', module: 'inbox', icon: Inbox }],
+  },
   {
     title: 'VERIFICATION & TRUST',
     items: [
@@ -373,7 +378,7 @@ export const MENU_GROUPS: AdminMenuGroup[] = [
         icon: GraduationCap,
       },
       {
-        name: 'Announcements',
+        name: 'Campaigns & push',
         path: '/marketing/notifications',
         module: 'notifications',
         icon: Megaphone,

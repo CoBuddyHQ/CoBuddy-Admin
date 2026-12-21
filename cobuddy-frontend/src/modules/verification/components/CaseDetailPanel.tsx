@@ -57,6 +57,7 @@ export function CaseDetailPanel({ caseData, onClose }: Props) {
 
         {/* Evidence Viewer */}
         <EvidenceViewer
+          key={caseData.id + caseData.submittedAt}
           idUrl={caseData.idDocumentUrl}
           selfieUrl={caseData.selfieUrl}
           faceScore={caseData.faceMatchScore}

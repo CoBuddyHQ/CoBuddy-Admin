@@ -9,9 +9,13 @@ export const useSubmitDecision = () => {
 
   const mutation = useMutation({
     mutationFn: (payload: DecisionPayload) => verificationApi.submitDecision(payload),
-    onSuccess: async () => {
+    onSuccess: async (saved, payload) => {
       await queryClient.invalidateQueries({ queryKey: ['verification-cases'] });
-      toast.success('Decision submitted successfully');
+      if (payload.decision !== 'APPROVE' && payload.decision !== 'REJECT')
+        toast.warning('Resubmission saved in Admin only. Contact the applicant through support.');
+      else if (saved.downstreamSynced !== true)
+        toast.warning('Decision saved in Admin. Mobile sync unconfirmed.');
+      else toast.success('Decision submitted successfully');
     },
     onError: (error) => {
       const message = isAxiosError(error) ? error.response?.data?.error?.message : undefined;

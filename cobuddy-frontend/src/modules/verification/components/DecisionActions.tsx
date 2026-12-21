@@ -91,7 +91,9 @@ export function DecisionActions({ caseId }: Props) {
               <DialogDescription>
                 {decision === 'APPROVE'
                   ? 'Confirm that the submitted identity evidence has been reviewed.'
-                  : 'Record the reason for this decision.'}
+                  : decision === 'REQUEST_RESUBMISSION'
+                    ? 'Record the reason in Admin. Contact the applicant through support to request new documents.'
+                    : 'Record the reason for this decision.'}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2">

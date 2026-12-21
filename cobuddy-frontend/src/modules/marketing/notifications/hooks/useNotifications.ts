@@ -59,20 +59,20 @@ export const useNotifications = () => {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       toast.success(
-        variables.isPublished
-          ? 'Announcement published in the app'
-          : 'Announcement removed from the app',
+        variables.isPublished ? 'Publication saved in Admin' : 'Publication withdrawn in Admin',
       );
     },
   });
 
   return {
+    checkedAt: query.dataUpdatedAt,
     notifications: query.data || [],
     config: configQuery.data,
     isLoading: query.isLoading || configQuery.isLoading,
     createNotification: createMutation.mutateAsync,
     isCreating: createMutation.isPending,
     sendNow: sendMutation.mutate,
+    sending: sendMutation.isPending,
     updateAnnouncement: updateMutation.mutateAsync,
     isUpdating: updateMutation.isPending,
     setPublished: publicationMutation.mutate,

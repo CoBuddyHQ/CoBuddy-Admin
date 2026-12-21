@@ -390,6 +390,7 @@ export class CompanionApplicationsService {
     return {
       data: result,
       companionSynced,
+      meta: { companionSynced },
       message: companionSynced
         ? 'Application approved. Companion account and wallet created.'
         : 'Application approved in Admin, but live sync to Companion API did not complete — retry sync if app stays Under Review.',
@@ -450,6 +451,7 @@ export class CompanionApplicationsService {
     return {
       ...(await this.findOne(id, admin)),
       companionSynced,
+      meta: { companionSynced },
       message: companionSynced
         ? 'Application rejected'
         : 'Application rejected in Admin, but live sync to Companion API did not complete.',

@@ -7,5 +7,5 @@ export interface ReviewItem {
   tags: string[];
   flagReason?: string;
   timestamp: string;
-  status: 'PENDING_REVIEW' | 'APPROVED' | 'REMOVED';
+  status: 'PENDING' | 'FLAGGED' | 'APPROVED' | 'REMOVED';
 }

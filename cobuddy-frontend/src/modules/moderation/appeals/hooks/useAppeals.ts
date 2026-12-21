@@ -1,30 +1,34 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { appealsApi } from '../api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-
-export const useAppeals = () => {
-  const queryClient = useQueryClient();
-
-  const query = useQuery({ queryKey: ['appeals'], queryFn: appealsApi.getAppeals });
-
-  const resolveMutation = useMutation({
-    mutationFn: ({
-      id,
-      action,
-    }: {
-      id: string;
-      action: 'UPHELD' | 'REVERSED' | 'REDUCED_TO_WARNING';
-    }) => appealsApi.resolveAppeal(id, action),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['appeals'] });
-      toast.success('Appeal resolved successfully');
+import { appealsApi } from '../api';
+export function useAppeals(page: number, status: string) {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: ['appeals', page, status],
+    queryFn: () => appealsApi.getAppeals(page, status),
+  });
+  const mutation = useMutation({
+    mutationFn: appealsApi.resolveAppeal,
+    onSuccess: (synced, input) => {
+      if (input.status === 'APPROVED' && !synced)
+        toast.warning('Saved in Admin. Mobile ban removal unconfirmed.');
+      else toast.success('Appeal decision saved');
+    },
+    onError: () =>
+      toast.error('Could not save. Check the latest appeal and any other active bans.'),
+    onSettled: async () => {
+      await Promise.all(
+        ['appeals', 'bans', 'reports', 'report', 'customers', 'companions'].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
     },
   });
-
   return {
-    appeals: query.data || [],
-    isLoading: query.isLoading,
-    resolveAppeal: resolveMutation.mutate,
-    isResolving: resolveMutation.isPending,
+    ...query,
+    appeals: query.data?.items ?? [],
+    pages: query.data?.pages ?? 1,
+    resolve: mutation.mutate,
+    saving: mutation.isPending,
   };
-};
+}

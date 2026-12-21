@@ -144,7 +144,11 @@ export class VerificationService {
 
       // Claim the pending case before changing applicant status or recording the decision.
       const claim = await tx.verificationCase.updateMany({
-        where: { id, status: VerificationStatus.PENDING_MANUAL_REVIEW },
+        where: {
+          id,
+          status: VerificationStatus.PENDING_MANUAL_REVIEW,
+          submittedAt: kyc.submittedAt,
+        },
         data: {
           status: dto.decision,
           reviewNotes: dto.reason || kyc.reviewNotes,
@@ -186,6 +190,16 @@ export class VerificationService {
 
       return tx.verificationCase.findUniqueOrThrow({ where: { id } });
     });
+
+    // Both mobile contracts currently support only approved and rejected.
+    if (dto.decision === VerificationStatus.REQUEST_RESUBMISSION) {
+      return {
+        data: result,
+        downstreamSynced: false,
+        meta: { downstreamSynced: false },
+        message: 'Resubmission recorded in Admin. Contact the applicant through support.',
+      };
+    }
 
     // Notify Companion Backend via S2S
     let downstreamSynced = false;
@@ -265,6 +279,7 @@ export class VerificationService {
     return {
       data: result,
       downstreamSynced,
+      meta: { downstreamSynced },
       message: downstreamSynced
         ? `Case ${dto.decision.toLowerCase()}`
         : `Case ${dto.decision.toLowerCase()} in Admin, but downstream sync did not complete.`,

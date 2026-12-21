@@ -19,7 +19,9 @@ function isRenderableEvidenceUrl(url?: string | null): boolean {
 
 export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid }: Props) {
   const [selfieRevealed, setSelfieRevealed] = useState(false);
-  const hasIdImage = isRenderableEvidenceUrl(idUrl);
+  const [idFailed, setIdFailed] = useState(false);
+  const [selfieFailed, setSelfieFailed] = useState(false);
+  const hasIdImage = isRenderableEvidenceUrl(idUrl) && !idFailed;
   const hasSelfieImage = isRenderableEvidenceUrl(selfieUrl);
 
   return (
@@ -33,10 +35,16 @@ export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid
           <p className="text-sm font-medium">ID Verification</p>
           <div className="aspect-[4/3] bg-muted rounded-md overflow-hidden border relative flex items-center justify-center">
             {hasIdImage ? (
-              <img src={idUrl} alt="ID Document" className="object-contain w-full h-full" />
+              <img
+                onError={() => setIdFailed(true)}
+                referrerPolicy="no-referrer"
+                src={idUrl}
+                alt="ID Document"
+                className="object-contain w-full h-full"
+              />
             ) : (
               <p className="text-xs text-muted-foreground text-center px-3">
-                Verified via provider check (no document image stored).
+                No document image available. Confirm provider evidence separately.
               </p>
             )}
           </div>
@@ -55,8 +63,12 @@ export function EvidenceViewer({ idUrl, selfieUrl, faceScore, liveness, docValid
             )}
           </div>
           <div className="aspect-[3/4] bg-muted rounded-md overflow-hidden border relative flex items-center justify-center">
-            {selfieRevealed && hasSelfieImage ? (
+            {selfieFailed ? (
+              <p role="alert">Unable to load selfie.</p>
+            ) : selfieRevealed && hasSelfieImage ? (
               <img
+                referrerPolicy="no-referrer"
+                onError={() => setSelfieFailed(true)}
                 src={selfieUrl}
                 alt="Private Live Selfie"
                 className="object-contain w-full h-full"

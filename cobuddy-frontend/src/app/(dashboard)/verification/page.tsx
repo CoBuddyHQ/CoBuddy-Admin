@@ -16,11 +16,17 @@ import { useAuthStore } from '@/store/authStore';
 export default function VerificationQueuePage() {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<VerificationFilter>('PENDING_MANUAL_REVIEW');
+  const [applicantType, setApplicantType] = useState('');
   const [page, setPage] = useState(1);
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
   const user = useAuthStore((state) => state.user);
   const permitted = hasPermission(user?.roles ?? [], 'verification');
-  const query = useVerificationQueue({ status: statusFilter, page, enabled: permitted });
+  const query = useVerificationQueue({
+    status: statusFilter,
+    applicantType,
+    page,
+    enabled: permitted,
+  });
   const selectedCase = !query.isError && query.cases.find((c) => c.id === selectedCaseId);
   const lastPage = Math.max(1, query.meta?.totalPages ?? page);
   if (!query.isFetching && !query.isError && page > lastPage) {
@@ -40,6 +46,20 @@ export default function VerificationQueuePage() {
       }
       listControls={
         <div className="flex flex-wrap items-center gap-3 w-full min-w-0">
+          <select
+            aria-label="Applicant type"
+            className="h-9 rounded-md border bg-background px-3 text-sm"
+            value={applicantType}
+            onChange={(e) => {
+              setApplicantType(e.target.value);
+              setPage(1);
+              setSelectedCaseId(null);
+            }}
+          >
+            <option value="">All applicants</option>
+            <option value="CUSTOMER">Customers</option>
+            <option value="COMPANION">Companions</option>
+          </select>
           <select
             aria-label="Verification status"
             value={statusFilter}

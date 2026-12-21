@@ -105,7 +105,9 @@ describe('authoritative review synchronization', () => {
         findUnique: jest.fn().mockResolvedValue({ id: 'companion-1' }),
         create: jest.fn(),
       },
-      review: { upsert: jest.fn().mockResolvedValue({ id: 'review-1' }) },
+      review: {
+        upsert: jest.fn().mockImplementation(({ create }) => ({ ...create, id: 'review-1' })),
+      },
       city: { create: jest.fn(), findFirst: jest.fn() },
     };
     const service = new InternalSyncService(prisma as any);
@@ -128,7 +130,9 @@ describe('authoritative review synchronization', () => {
             toCustomerId: 'customer-1',
           },
         },
+        update: {},
         create: expect.objectContaining({
+          moderationStatus: 'PENDING',
           byCustomerId: undefined,
           byCompanionId: 'companion-1',
           toCustomerId: 'customer-1',
@@ -433,5 +437,48 @@ describe('mirror phone collision guard', () => {
 
     expect(prisma.customer.create).not.toHaveBeenCalled();
     expect(prisma.booking.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('Mobile submission retries', () => {
+  it('leaves a reviewed case alone for identical evidence and rejects a different applicant', async () => {
+    const data = {
+      applicantId: 'c',
+      applicantType: 'CUSTOMER',
+      documentType: 'ID',
+      idDocumentUrl: '/private/front',
+      selfieUrl: '/private/selfie',
+    };
+    const verificationCase = {
+      findUnique: jest.fn().mockResolvedValue({
+        ...data,
+        id: 'old',
+        status: 'APPROVED',
+        backgroundDeclarationUrl: null,
+      }),
+      update: jest.fn(),
+    };
+    const service = new InternalSyncService({
+      customer: { findUnique: jest.fn().mockResolvedValue({ id: 'c' }) },
+      verificationCase,
+    } as any);
+    await expect(service.syncVerificationCase(data as any)).resolves.toMatchObject({
+      caseId: 'old',
+    });
+    await expect(
+      service.syncVerificationCase({
+        ...data,
+        applicantId: 'other',
+        caseRef: 'VC-CUSTOMER-c',
+      } as any),
+    ).rejects.toThrow('already in use');
+    expect(verificationCase.update).not.toHaveBeenCalled();
+  });
+  it('refuses a decision from the mobile application', async () => {
+    await expect(
+      new InternalSyncService({} as any).syncCompanionApplication({
+        applicationStatus: 'APPROVED',
+      } as any),
+    ).rejects.toThrow('Only new applications');
   });
 });

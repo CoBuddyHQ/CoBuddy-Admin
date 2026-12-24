@@ -16,15 +16,19 @@ export default function LiveMapPage() {
   const { markers, isLoading, isError, isFetching, refetch, updatedAt } = useLiveMap(permitted);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ARRIVING' | 'IN_PROGRESS' | 'EXTENDED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ARRIVING' | 'IN_PROGRESS' | 'EXTENDED'>(
+    'ALL',
+  );
   const [gpsFilter, setGpsFilter] = useState<'ALL' | 'LIVE' | 'STALE'>('ALL');
 
   const filteredMarkers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return markers.filter((item) => {
       if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
-      if (gpsFilter === 'LIVE' && !(item.liveLocation?.active && !item.liveLocation.isStale)) return false;
-      if (gpsFilter === 'STALE' && !(item.liveLocation?.active && item.liveLocation.isStale)) return false;
+      if (gpsFilter === 'LIVE' && !(item.liveLocation?.active && !item.liveLocation.isStale))
+        return false;
+      if (gpsFilter === 'STALE' && !(item.liveLocation?.active && item.liveLocation.isStale))
+        return false;
       if (!q) return true;
       return (
         item.sessionId.toLowerCase().includes(q) ||
@@ -36,11 +40,17 @@ export default function LiveMapPage() {
 
   if (!permitted) {
     return (
-      <div role="alert" className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-6 text-sm text-destructive">
+      <div
+        role="alert"
+        className="flex items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-6 text-sm text-destructive"
+      >
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
         <div>
           <p className="font-semibold">Access Restricted</p>
-          <p>Your role does not have permission to view live booking locations. All location views are audited.</p>
+          <p>
+            Your role does not have permission to view live booking locations. All location views
+            are audited.
+          </p>
         </div>
       </div>
     );
@@ -76,10 +86,15 @@ export default function LiveMapPage() {
       )}
       {updatedAt > 0 && (
         <p className="text-xs text-muted-foreground">
-          Last received: {new Date(updatedAt).toLocaleTimeString()} · Access to live coordinates is audited.
+          Last received: {new Date(updatedAt).toLocaleTimeString()} · Access to live coordinates is
+          audited.
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filter live bookings">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="search"
+        aria-label="Filter live bookings"
+      >
         <input
           type="search"
           value={search}
@@ -112,7 +127,9 @@ export default function LiveMapPage() {
       </div>
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2fr)]">
         <section aria-label="Active bookings" className="min-w-0">
-          <h2 className="mb-3 text-base font-semibold">Active Sessions ({filteredMarkers.length})</h2>
+          <h2 className="mb-3 text-base font-semibold">
+            Active Sessions ({filteredMarkers.length})
+          </h2>
           {markers.length >= 500 && (
             <p role="status" className="mb-3 text-sm text-amber-700">
               Showing the latest 500 sessions. Additional sessions may not be displayed.
@@ -171,7 +188,11 @@ export default function LiveMapPage() {
           </ul>
         </section>
         <div className="min-w-0">
-          <BookingGoogleMap markers={filteredMarkers} selectedId={selectedId} onSelect={setSelectedId} />
+          <BookingGoogleMap
+            markers={filteredMarkers}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
           {selected && (
             <section aria-label="Selected booking telemetry" className="space-y-3 border-b py-4">
               <h3 className="break-all text-sm font-semibold">{selected.sessionId}</h3>

@@ -868,7 +868,9 @@ export class OperationsApiService {
    * Privacy retention helper: purges raw LIVE_LOCATION_PING coordinates older than retentionDays
    * while preserving terminal, SOS, dispute, and financial records.
    */
-  async pruneExpiredLocationPings(retentionDays = 30): Promise<{ deletedCount: number; cutoff: string }> {
+  async pruneExpiredLocationPings(
+    retentionDays = 30,
+  ): Promise<{ deletedCount: number; cutoff: string }> {
     const safeDays = Math.min(Math.max(Math.floor(retentionDays || 30), 1), 365);
     const cutoffDate = new Date(Date.now() - safeDays * 24 * 60 * 60 * 1000);
     const res = await this.prisma.sessionAuditLog.deleteMany({

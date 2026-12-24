@@ -209,7 +209,8 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                 <div>
                   <CardTitle>CoBuddy Credits (Booking-Only)</CardTitle>
                   <CardDescription>
-                    Withdrawals and arbitrary manual balance edits are disabled. Credits change only via verified payments, booking charges, or approved refunds.
+                    Withdrawals and arbitrary manual balance edits are disabled. Credits change only
+                    via verified payments, booking charges, or approved refunds.
                   </CardDescription>
                 </div>
                 <Badge variant="outline">Booking-Only</Badge>

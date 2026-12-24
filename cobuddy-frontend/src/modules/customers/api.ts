@@ -59,7 +59,8 @@ export const customersApi = {
         type: t.transactionType,
         category: t.category ?? null,
         amount: Number(t.amount ?? 0),
-        balanceAfter: t.balanceAfter !== undefined && t.balanceAfter !== null ? Number(t.balanceAfter) : null,
+        balanceAfter:
+          t.balanceAfter !== undefined && t.balanceAfter !== null ? Number(t.balanceAfter) : null,
         description: t.description,
         referenceId: t.referenceId ?? t.bookingId ?? t.metadata?.gatewayRefundId ?? null,
         auditNote: t.metadata?.manualAdjustment

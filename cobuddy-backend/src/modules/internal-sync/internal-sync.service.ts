@@ -324,15 +324,22 @@ export class InternalSyncService {
 
       const parsedNextEnd = parseValidTimestamp(dto.endTime);
       const nextDuration =
-        typeof dto.durationMins === 'number' && Number.isInteger(dto.durationMins) && dto.durationMins > 0
+        typeof dto.durationMins === 'number' &&
+        Number.isInteger(dto.durationMins) &&
+        dto.durationMins > 0
           ? dto.durationMins
           : null;
       const hasScheduleOrAmountUpdate =
-        Boolean(parsedNextEnd && parsedNextEnd.getTime() !== existingBooking.endTime?.getTime?.()) ||
+        Boolean(
+          parsedNextEnd && parsedNextEnd.getTime() !== existingBooking.endTime?.getTime?.(),
+        ) ||
         Boolean(nextDuration !== null && nextDuration !== existingBooking.durationMins) ||
-        (dto.bookingAmount !== undefined && Number(dto.bookingAmount) !== Number(existingBooking.bookingAmount)) ||
-        (dto.platformFeeAmount !== undefined && Number(dto.platformFeeAmount) !== Number(existingBooking.platformFeeAmount)) ||
-        (dto.companionNetAmount !== undefined && Number(dto.companionNetAmount) !== Number(existingBooking.companionNetAmount));
+        (dto.bookingAmount !== undefined &&
+          Number(dto.bookingAmount) !== Number(existingBooking.bookingAmount)) ||
+        (dto.platformFeeAmount !== undefined &&
+          Number(dto.platformFeeAmount) !== Number(existingBooking.platformFeeAmount)) ||
+        (dto.companionNetAmount !== undefined &&
+          Number(dto.companionNetAmount) !== Number(existingBooking.companionNetAmount));
 
       const auditMeta = this.buildAuthorizedAuditMetadata(dto, mappedStatus);
       const hasSameStatusWithoutChanges =
@@ -367,13 +374,19 @@ export class InternalSyncService {
           statusChangedAt: nextChangedAt,
           ...(parsedNextEnd ? { endTime: parsedNextEnd } : {}),
           ...(nextDuration !== null ? { durationMins: nextDuration } : {}),
-          ...(dto.bookingAmount !== undefined && Number.isFinite(Number(dto.bookingAmount)) && Number(dto.bookingAmount) >= 0
+          ...(dto.bookingAmount !== undefined &&
+          Number.isFinite(Number(dto.bookingAmount)) &&
+          Number(dto.bookingAmount) >= 0
             ? { bookingAmount: Number(dto.bookingAmount) }
             : {}),
-          ...(dto.platformFeeAmount !== undefined && Number.isFinite(Number(dto.platformFeeAmount)) && Number(dto.platformFeeAmount) >= 0
+          ...(dto.platformFeeAmount !== undefined &&
+          Number.isFinite(Number(dto.platformFeeAmount)) &&
+          Number(dto.platformFeeAmount) >= 0
             ? { platformFeeAmount: Number(dto.platformFeeAmount) }
             : {}),
-          ...(dto.companionNetAmount !== undefined && Number.isFinite(Number(dto.companionNetAmount)) && Number(dto.companionNetAmount) >= 0
+          ...(dto.companionNetAmount !== undefined &&
+          Number.isFinite(Number(dto.companionNetAmount)) &&
+          Number(dto.companionNetAmount) >= 0
             ? { companionNetAmount: Number(dto.companionNetAmount) }
             : {}),
           ...(dto.paymentStatus ? { paymentStatus: dto.paymentStatus } : {}),

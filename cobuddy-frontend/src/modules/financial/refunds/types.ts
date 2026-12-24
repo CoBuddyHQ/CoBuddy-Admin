@@ -6,8 +6,11 @@ export interface RefundRequest {
   amount: number;
   reason: string;
   evidenceUrls: string[];
-  status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'PROCESSED';
+  status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'PROCESSED' | 'FAILED';
+  refundMethod?: string | null;
+  gatewayRefundId?: string | null;
   requestedAt: string;
+  processedAt?: string | null;
 }
 
 export interface BookingSettings {

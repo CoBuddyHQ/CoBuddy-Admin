@@ -52,8 +52,8 @@ export default function RefundsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Refunds & Booking Settings"
-        description="Process refunds and configure global booking duration/cancellation policies."
+        title="Refunds & Booking Policies"
+        description="Track original-payment and booking-only CoBuddy Credits refunds. Approving does not settle funds; settlement requires verified provider confirmation."
       />
 
       {isLoading || (settings && !formData) ? (
@@ -81,6 +81,7 @@ export default function RefundsPage() {
                     <TableHeaderCell>Amount</TableHeaderCell>
                     <TableHeaderCell>Reason</TableHeaderCell>
                     <TableHeaderCell>Status</TableHeaderCell>
+                    <TableHeaderCell>Destination / Audit</TableHeaderCell>
                     <TableHeaderCell>Action</TableHeaderCell>
                   </TableRow>
                 </TableHead>
@@ -111,6 +112,18 @@ export default function RefundsPage() {
                         >
                           {r.status}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-xs text-muted-foreground">
+                          {r.refundMethod === 'COBUDDY_CREDITS'
+                            ? 'CoBuddy Credits (Booking-Only)'
+                            : 'Original Payment Method'}
+                        </div>
+                        {r.gatewayRefundId ? (
+                          <div className="text-[11px] font-mono text-muted-foreground">
+                            Ref: {r.gatewayRefundId}
+                          </div>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         {r.status === 'APPROVED' ? (

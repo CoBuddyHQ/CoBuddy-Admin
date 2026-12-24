@@ -225,13 +225,23 @@ export function SosGoogleMap({
             fitRequest={fitRequest}
           />
         ) : (
-          <InteractiveOsmFallbackMap
-            title="SOS alert locations on OpenStreetMap"
-            pins={fallbackPins}
-            selectedId={selected?.id ?? null}
-            onSelect={onSelect}
-            emptyMessage="No active SOS alerts with GPS coordinates."
-          />
+          <div className="flex h-full flex-col">
+            <p
+              role="status"
+              className="border-b bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              Google Maps key not configured — showing OpenStreetMap fallback.
+            </p>
+            <div className="min-h-0 flex-1">
+              <InteractiveOsmFallbackMap
+                title="SOS alert locations on OpenStreetMap"
+                pins={fallbackPins}
+                selectedId={selected?.id ?? null}
+                onSelect={onSelect}
+                emptyMessage="No active SOS alerts with GPS coordinates."
+              />
+            </div>
+          </div>
         )}
       </div>
       {locatedCount < alerts.length && (

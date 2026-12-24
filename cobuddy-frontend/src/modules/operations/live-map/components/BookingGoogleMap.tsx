@@ -44,6 +44,61 @@ function Camera({
   return null;
 }
 
+function RouteAndAccuracyOverlay({ selected }: { selected?: LocatedBooking }) {
+  const map = useMap();
+  const live = selected?.liveLocation;
+  const hasLive =
+    Boolean(live?.active) &&
+    typeof live?.latitude === 'number' &&
+    typeof live?.longitude === 'number';
+  const hasVenue =
+    selected?.venueLatitude !== null &&
+    selected?.venueLatitude !== undefined &&
+    selected?.venueLongitude !== null &&
+    selected?.venueLongitude !== undefined;
+
+  useEffect(() => {
+    if (!map || !selected || !hasLive) return;
+    const liveLat = Number(live!.latitude);
+    const liveLng = Number(live!.longitude);
+    const acc =
+      typeof live?.accuracy === 'number' && Number.isFinite(live.accuracy) && live.accuracy > 0
+        ? Math.min(live.accuracy, 2000)
+        : 0;
+    const circle =
+      acc > 0
+        ? new google.maps.Circle({
+            map,
+            center: { lat: liveLat, lng: liveLng },
+            radius: acc,
+            strokeColor: live?.isStale ? '#d97706' : '#15803d',
+            strokeOpacity: 0.7,
+            strokeWeight: 1.5,
+            fillColor: live?.isStale ? '#d97706' : '#15803d',
+            fillOpacity: 0.14,
+          })
+        : null;
+    const polyline = hasVenue
+      ? new google.maps.Polyline({
+          map,
+          path: [
+            { lat: liveLat, lng: liveLng },
+            { lat: Number(selected.venueLatitude), lng: Number(selected.venueLongitude) },
+          ],
+          strokeColor: '#0284c7',
+          strokeOpacity: 0.9,
+          strokeWeight: 3,
+          geodesic: true,
+        })
+      : null;
+    return () => {
+      circle?.setMap(null);
+      polyline?.setMap(null);
+    };
+  }, [map, selected, hasLive, hasVenue, live]);
+  return null;
+}
+
 export function BookingGoogleMap({
   markers,
   selectedId,
@@ -124,23 +179,42 @@ export function BookingGoogleMap({
               onTilesLoaded={() => setReady(true)}
             >
               <Camera markers={located} selectedId={selectedId} fit={fit} />
+              <RouteAndAccuracyOverlay selected={located.find((m) => m.id === selectedId)} />
               {located.map((item) => {
                 const isLiveGps = Boolean(item.liveLocation?.active);
                 const isFreshLive = isLiveGps && !item.liveLocation?.isStale;
+                const showVenuePin =
+                  selectedId === item.id &&
+                  isLiveGps &&
+                  item.venueLatitude !== null &&
+                  item.venueLongitude !== null;
                 return (
-                  <AdvancedMarker
-                    key={item.id}
-                    position={{ lat: item.latitude, lng: item.longitude }}
-                    title={`${item.sessionId}: ${isLiveGps ? (isFreshLive ? 'Live GPS' : 'Stale GPS') : 'Venue Pin'}`}
-                    onClick={() => onSelect(item.id)}
-                    zIndex={selectedId === item.id ? 100 : 1}
-                  >
-                    <Pin
-                      background={isFreshLive ? '#15803d' : isLiveGps ? '#d97706' : '#475569'}
-                      borderColor={selectedId === item.id ? '#111827' : '#ffffff'}
-                      glyphColor="#ffffff"
-                    />
-                  </AdvancedMarker>
+                  <div key={item.id}>
+                    <AdvancedMarker
+                      position={{ lat: item.latitude, lng: item.longitude }}
+                      title={`${item.sessionId}: ${isLiveGps ? (isFreshLive ? 'Live GPS' : 'Stale GPS') : 'Venue Pin'}`}
+                      onClick={() => onSelect(item.id)}
+                      zIndex={selectedId === item.id ? 100 : 1}
+                    >
+                      <Pin
+                        background={isFreshLive ? '#15803d' : isLiveGps ? '#d97706' : '#475569'}
+                        borderColor={selectedId === item.id ? '#111827' : '#ffffff'}
+                        glyphColor="#ffffff"
+                      />
+                    </AdvancedMarker>
+                    {showVenuePin && (
+                      <AdvancedMarker
+                        position={{
+                          lat: Number(item.venueLatitude),
+                          lng: Number(item.venueLongitude),
+                        }}
+                        title={`${item.sessionId}: Meeting Venue`}
+                        zIndex={90}
+                      >
+                        <Pin background="#0284c7" borderColor="#ffffff" glyphColor="#ffffff" />
+                      </AdvancedMarker>
+                    )}
+                  </div>
                 );
               })}
             </Map>
@@ -156,13 +230,25 @@ export function BookingGoogleMap({
           </div>
         )}
         {(!hasKey || failed) && (
-          <InteractiveOsmFallbackMap
-            title="Active booking venues on OpenStreetMap"
-            pins={fallbackPins}
-            selectedId={selectedId}
-            onSelect={(id) => onSelect(id)}
-            emptyMessage="No active bookings with venue coordinates yet."
-          />
+          <div className="flex h-full flex-col">
+            <p
+              role="status"
+              className="border-b bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              {!hasKey
+                ? 'Google Maps key not configured — showing OpenStreetMap fallback.'
+                : 'Google Maps unavailable or demo quota reached — showing OpenStreetMap fallback.'}
+            </p>
+            <div className="min-h-0 flex-1">
+              <InteractiveOsmFallbackMap
+                title="Active booking venues on OpenStreetMap"
+                pins={fallbackPins}
+                selectedId={selectedId}
+                onSelect={(id) => onSelect(id)}
+                emptyMessage="No active bookings with venue coordinates yet."
+              />
+            </div>
+          </div>
         )}
       </div>
       {located.length < markers.length && (

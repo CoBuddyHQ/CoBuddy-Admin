@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.module';
 import { CustomerQueryDto } from './dto/customer-query.dto';
 import { UpdateCustomerStatusDto } from './dto/update-status.dto';
@@ -6,7 +6,7 @@ import { UpdateCustomerVerificationDto } from './dto/update-verification.dto';
 import { AdjustWalletDto } from './dto/adjust-wallet.dto';
 import { PaginationQueryDto } from '@/common/dto/pagination.dto';
 import { applyCityScope } from '@/common/guards/city-scope.guard';
-import { Prisma, TransactionType, WalletTransactionCategory } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AuthStaffPayload } from '@/common/decorators/current-user.decorator';
 import { CUSTOMER_PUBLIC_SELECT } from '@/common/public-selects';
 
@@ -159,82 +159,10 @@ export class CustomersService {
     };
   }
 
-  async adjustWallet(id: string, dto: AdjustWalletDto, admin: AuthStaffPayload) {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    if (!customer) throw new NotFoundException('Customer not found');
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      const wallet = await tx.wallet.upsert({
-        where: { customerId: id },
-        update: {},
-        create: {
-          ownerType: 'CUSTOMER',
-          customerId: id,
-          currency: 'INR',
-          balance: 0,
-          ledgerVersion: 0,
-        },
-      });
-
-      const amount = new Prisma.Decimal(dto.amount);
-      if (!amount.isPositive() || amount.decimalPlaces() > 2)
-        throw new BadRequestException('Amount must be positive with at most two decimal places');
-
-      const balanceOperation =
-        dto.type === TransactionType.CREDIT ? { increment: amount } : { decrement: amount };
-
-      const category =
-        dto.type === TransactionType.CREDIT
-          ? WalletTransactionCategory.DISPUTE_CREDIT
-          : WalletTransactionCategory.DISPUTE_DEBIT;
-
-      // Check funds in the write itself; the row lock is held until the ledger commits.
-      const claim = await tx.wallet.updateMany({
-        where: {
-          id: wallet.id,
-          ...(dto.type === TransactionType.DEBIT ? { balance: { gte: amount } } : {}),
-        },
-        data: {
-          balance: balanceOperation,
-          ledgerVersion: { increment: 1 },
-          lastTopupAt: dto.type === TransactionType.CREDIT ? new Date() : undefined,
-          lastSpendAt: dto.type === TransactionType.DEBIT ? new Date() : undefined,
-        },
-      });
-      if (claim.count !== 1) throw new BadRequestException('Insufficient wallet balance');
-      const updatedWallet = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
-
-      const txn = await tx.walletTransaction.create({
-        data: {
-          walletId: wallet.id,
-          transactionType: dto.type,
-          category,
-          amount: dto.amount,
-          balanceAfter: updatedWallet.balance,
-          description: dto.description,
-          metadata: {
-            adjustedBy: admin.sub,
-            adjustedByName: admin.name,
-            manualAdjustment: true,
-          },
-        },
-      });
-
-      await tx.customer.update({
-        where: { id },
-        data: { walletBalance: updatedWallet.balance },
-      });
-
-      return { wallet: updatedWallet, transaction: txn };
-    });
-
-    return {
-      data: result,
-      message: `Wallet ${dto.type.toLowerCase()}ed by ${dto.amount}`,
-    };
+  async adjustWallet(_id: string, _dto: AdjustWalletDto, _admin: AuthStaffPayload) {
+    throw new ForbiddenException(
+      'Arbitrary customer credits balance edits are disabled. Balances change only through verified payments, booking charges, or approved refunds.',
+    );
   }
 
   async getTickets(id: string, q: PaginationQueryDto) {

@@ -11,7 +11,10 @@ const mapRefund = (item: any): RefundRequest => ({
   reason: item.reason,
   evidenceUrls: [],
   status: item.status,
+  refundMethod: item.refundMethod ?? null,
+  gatewayRefundId: item.gatewayRefundId ?? item.providerRefundId ?? null,
   requestedAt: item.createdAt,
+  processedAt: item.processedAt ?? null,
 });
 
 export const refundsApi = {

@@ -21,9 +21,22 @@ export const useRefunds = () => {
   const processMutation = useMutation({
     mutationFn: ({ id, action }: { id: string; action: 'APPROVE' | 'REJECT' | 'PROCESS' }) =>
       refundsApi.processRefund(id, action),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['refunds'] });
-      toast.success('Refund processed successfully');
+      if (variables.action === 'APPROVE') {
+        toast.success('Refund approved (not yet settled with payment provider)');
+      } else if (variables.action === 'REJECT') {
+        toast.success('Refund request rejected');
+      } else {
+        toast.success('Refund settlement requested');
+      }
+    },
+    onError: (err: any) => {
+      const apiMsg = err?.response?.data?.message;
+      const message = Array.isArray(apiMsg)
+        ? apiMsg.join('. ')
+        : apiMsg || err?.message || 'Refund action failed';
+      toast.error(String(message));
     },
   });
 

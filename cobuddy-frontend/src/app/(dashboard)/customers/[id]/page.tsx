@@ -73,7 +73,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         <TabsList>
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="bookings">Booking History</TabsTrigger>
-          <TabsTrigger value="wallet">Wallet & Transactions</TabsTrigger>
+          <TabsTrigger value="wallet">CoBuddy Credits & Ledger</TabsTrigger>
           <TabsTrigger value="reports">Reports Filed</TabsTrigger>
           <TabsTrigger value="actions">Account Actions</TabsTrigger>
         </TabsList>
@@ -205,10 +205,18 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
           />
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle>Wallet Details</CardTitle>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle>CoBuddy Credits (Booking-Only)</CardTitle>
+                  <CardDescription>
+                    Withdrawals and arbitrary manual balance edits are disabled. Credits change only via verified payments, booking charges, or approved refunds.
+                  </CardDescription>
+                </div>
+                <Badge variant="outline">Booking-Only</Badge>
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="text-sm text-muted-foreground">Current Balance</div>
+              <div className="text-sm text-muted-foreground">Total Credits Balance</div>
               <div className="text-3xl font-bold">₹{customer.walletBalance.toLocaleString()}</div>
             </CardContent>
           </Card>
@@ -222,25 +230,45 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Type</TableHead>
+                    <TableHead>Description & Audit</TableHead>
+                    <TableHead>Category / Type</TableHead>
+                    <TableHead>Reference</TableHead>
                     <TableHead>Amount</TableHead>
+                    <TableHead>Balance After</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {transactionHistory?.map((tx) => (
                     <TableRow key={tx.id}>
                       <TableCell>{tx.date}</TableCell>
-                      <TableCell>{tx.description}</TableCell>
                       <TableCell>
-                        <Badge variant={tx.type === 'CREDIT' ? 'default' : 'secondary'}>
-                          {tx.type}
-                        </Badge>
+                        <div>{tx.description}</div>
+                        {tx.auditNote ? (
+                          <div className="text-xs text-muted-foreground">{tx.auditNote}</div>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge variant={tx.type === 'CREDIT' ? 'default' : 'secondary'}>
+                            {tx.type}
+                          </Badge>
+                          {tx.category ? (
+                            <span className="text-xs text-muted-foreground">{tx.category}</span>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {tx.referenceId || '—'}
                       </TableCell>
                       <TableCell
                         className={tx.type === 'CREDIT' ? 'text-green-600 font-medium' : ''}
                       >
                         {tx.type === 'CREDIT' ? '+' : '-'}₹{tx.amount}
+                      </TableCell>
+                      <TableCell>
+                        {tx.balanceAfter !== null && tx.balanceAfter !== undefined
+                          ? `₹${tx.balanceAfter.toLocaleString()}`
+                          : '—'}
                       </TableCell>
                     </TableRow>
                   ))}

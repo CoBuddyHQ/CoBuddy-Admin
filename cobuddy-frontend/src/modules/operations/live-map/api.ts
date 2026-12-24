@@ -21,7 +21,7 @@ export const liveMapApi = {
       const snapshot = booking.venueSnapshot ?? {};
       const vLat = booking.venue?.lat ?? snapshot.lat;
       const vLng = booking.venue?.lng ?? snapshot.lng;
-      const venueLocated = isValidCoord(vLat, vLng) && isValidCoord(vLng, vLat);
+      const venueLocated = isValidCoord(vLat, vLng);
       const live = booking.liveLocation ?? null;
       const liveLocated =
         Boolean(live?.active) &&

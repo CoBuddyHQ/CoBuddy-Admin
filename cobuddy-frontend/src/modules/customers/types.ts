@@ -25,6 +25,10 @@ export interface TransactionEntry {
   id: string;
   date: string;
   type: 'CREDIT' | 'DEBIT';
+  category?: string | null;
   amount: number;
+  balanceAfter?: number | null;
   description: string;
+  referenceId?: string | null;
+  auditNote?: string | null;
 }

@@ -160,6 +160,11 @@ export class OperationsApiController {
 
   @Get(['operations/live-map', 'operations/live-map/active-bookings'])
   @AllowModule('ops.liveMap')
+  @AuditLog({
+    action: 'VIEW_LIVE_MAP_LOCATIONS',
+    module: 'ops.liveMap',
+    resourceType: 'LiveLocation',
+  })
   liveMapBookings(@CurrentUser() user: AuthStaffPayload) {
     return this.service.listBookings(
       [BookingStatus.ARRIVING, BookingStatus.IN_PROGRESS, BookingStatus.EXTENDED],
@@ -196,12 +201,22 @@ export class OperationsApiController {
 
   @Get('safety/live-sessions')
   @AllowModule('safety.liveSessions')
+  @AuditLog({
+    action: 'VIEW_LIVE_SAFETY_SESSIONS',
+    module: 'safety.liveSessions',
+    resourceType: 'LiveLocation',
+  })
   liveSafetySessions(@CurrentUser() user: AuthStaffPayload) {
     return this.service.listBookings([BookingStatus.IN_PROGRESS, BookingStatus.EXTENDED], user);
   }
 
   @Get('operations/session-audit')
   @AllowModule('ops.sessionAudit')
+  @AuditLog({
+    action: 'VIEW_SESSION_AUDIT_LOGS',
+    module: 'ops.sessionAudit',
+    resourceType: 'SessionAuditLog',
+  })
   sessionAudit(
     @Query('sessionId') sessionId: string | undefined,
     @Query('dateFrom') dateFrom: string | undefined,

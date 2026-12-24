@@ -383,3 +383,26 @@ cd ../cobuddy-frontend && npm test
 ## 18. December 24, 2026 (Batch 5) — Cross-Repo Sync (v1.0.52 / v1.0.106)
 
 * **Docs Only**: Synced Admin docs with [Customer v1.0.52](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.52) (run `51619659265` **success**, ARM64 `44.72 MB` / x86_64 `49.23 MB` / Universal `130.83 MB`) · [Companion v1.0.106](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.106) (run `51619672184` **success**, ARM64 `47.36 MB` / x86_64 `51.70 MB` / Universal `135.28 MB`) · Azure deploys `51620590339` (Customer BE) and `51620858805` (Companion BE).
+
+---
+
+## 19. December 24, 2026 (Local / Unpushed) — Live Map RBAC, Audit Logging, Polyline & Retention
+
+* **Admin Backend (`operations-api.controller.ts`, `safety-api.controller.ts`, `operations-api.service.ts`)**: Added `@AuditLog` on all live-location/SOS/session-audit/geofence `GET` routes (coordinates redacted automatically) and `pruneExpiredLocationPings(retentionDays = 30)` retention helper.
+* **Admin Frontend (`live-map/api.ts`, `BookingGoogleMap.tsx`, `SosGoogleMap.tsx`, `live-map/page.tsx`)**: Fixed East India longitude `>90°` validation bug, added in-page `hasPermission(..., "live-map")` RBAC guard, search/status/GPS-state filters, `google.maps.Polyline` route connector, `google.maps.Circle` accuracy halo, distinct venue pin, and OSM/quota fallback banners.
+* **Verification**: Admin BE `live-location.spec.ts` + `nest build` **PASS**; Admin FE `typecheck` + **39/39** contract tests **PASS**. Kept **local / unpushed**.
+
+
+---
+
+## 20. December 24, 2026 (Local / Unpushed) — Customer Credits Controls & Refund Audit Accuracy
+
+* **Admin Backend (`cobuddy-backend/src/modules/customers/customers.service.ts`)**: Disabled arbitrary manual wallet edits (`POST /api/customers/:id/adjust-wallet`) unconditionally with `403 Forbidden`, preserving `@AuditLog` on the controller so attempted calls stay audited.
+* **Admin Frontend (`refunds/hooks/useRefunds.ts`, `refunds/api.ts`, `refunds/types.ts`, `financial/refunds/page.tsx`, `customers/types.ts`, `customers/api.ts`, `customers/[id]/page.tsx`)**: Fixed shared fake refund toast (distinct messages for `APPROVE`, `REJECT`, `PROCESS` + `onError` toast surfacing real server `503` failures); updated customer wallet tab to **CoBuddy Credits (Booking-Only)** noting withdrawals & manual balance edits are disabled and added **Category / Reference / Balance After / Audit Note** columns; added **Destination / Audit** column (`Original Payment Method` vs `CoBuddy Credits`, `gatewayRefundId`) on `/financial/refunds`.
+* **Verification**: Admin BE Jest **2/2 suites (4/4 tests) PASS**, `nest build` exit `0`; Admin FE `typecheck` exit `0`, `test:frontend` **39/39 PASS**. Kept **local / unpushed**; Companion Earnings withdrawal untouched.
+
+### Authoritative Session Extension Lifecycle & Cross-App Timer Sync
+
+- **Root Cause Fixed (Local, Pending Push/Release)**: Removed direct unverified `extendSession` bypasses and immediate local timer increments on both mobile apps. Fixed Customer `sessionClock.ts` double-counting `extensionMinutes` when `endsAt` is present.
+- **Approval + Payment-Gated Flow**: Customer requests quote (`POST /sessions/:id/extensions/quote`) → creates `PENDING` extension (`POST /sessions/:id/extensions`, timer unchanged) → Companion receives real-time `session:extension_requested` modal/notification with **Accept / Decline** + expiry countdown → Customer pays via verified **Razorpay Checkout** (`EXT:<extId>`) or isolated **CoBuddy Credits** bucket → Only upon verified settlement does one authoritative server `endsAt` timestamp update and broadcast (`session:updated` + `serverTime`) to Customer, Companion, and Admin (`EXTENDED` with updated `endTime`, `durationMins`, and amounts).
+- **Clock-Skew Sync & Recovery**: Both apps compute remaining time from `endsAt` + `serverTime` offset, recover open requests on `AppState` resume/reconnect/polling, and auto-expire open requests when a session ends or cancels.

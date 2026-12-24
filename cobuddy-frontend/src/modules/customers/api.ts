@@ -57,8 +57,16 @@ export const customersApi = {
         id: t.id,
         date: t.createdAt,
         type: t.transactionType,
+        category: t.category ?? null,
         amount: Number(t.amount ?? 0),
+        balanceAfter: t.balanceAfter !== undefined && t.balanceAfter !== null ? Number(t.balanceAfter) : null,
         description: t.description,
+        referenceId: t.referenceId ?? t.bookingId ?? t.metadata?.gatewayRefundId ?? null,
+        auditNote: t.metadata?.manualAdjustment
+          ? `Legacy manual adjustment by ${t.metadata.adjustedByName || 'admin'}`
+          : t.metadata?.refundMethod
+            ? `Refund via ${t.metadata.refundMethod}`
+            : null,
       })),
     };
   },

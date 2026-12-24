@@ -18,6 +18,11 @@ export class SafetyApiController {
 
   @Get(['safety/sos', 'safety/sos-alerts'])
   @AllowModule('sos-dashboard')
+  @AuditLog({
+    action: 'VIEW_SOS_ALERTS',
+    module: 'safety.sos',
+    resourceType: 'SOSAlert',
+  })
   getSos(@CurrentUser() user: AuthStaffPayload, @Query() query: SosAlertQueryDto) {
     return this.service.getSosAlerts(user, query.activeOnly === 'true');
   }
@@ -80,6 +85,11 @@ export class SafetyApiController {
 
   @Get(['safety/geofence/alerts', 'safety/geofence-zones'])
   @AllowModule('geofence')
+  @AuditLog({
+    action: 'VIEW_GEOFENCE_ALERTS',
+    module: 'safety.geofence',
+    resourceType: 'GeofenceAlertEvent',
+  })
   getGeofenceAlerts(@CurrentUser() user: AuthStaffPayload) {
     return this.service.getGeofenceAlerts(user);
   }

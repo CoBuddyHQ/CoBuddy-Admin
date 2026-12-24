@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { CustomersService } from './customers.service';
 import { CompanionsService } from '../companions/companions.service';
 import {
@@ -58,34 +58,20 @@ describe('Directory responses and wallet adjustments', () => {
     expect(BANK_ACCOUNT_PUBLIC_SELECT).not.toHaveProperty('accountNumber');
   });
 
-  it('allows only one of two competing debits when funds cover just one', async () => {
-    let balance = 100;
+  it('blocks arbitrary manual wallet balance edits with ForbiddenException', async () => {
     const db: any = {
-      customer: { findUnique: jest.fn().mockResolvedValue({ id: 'c' }), update: jest.fn() },
-      wallet: {
-        upsert: jest.fn().mockResolvedValue({ id: 'wallet' }),
-        updateMany: jest.fn(async ({ where, data }) => {
-          if (balance < Number(where.balance.gte)) return { count: 0 };
-          balance -= Number(data.balance.decrement);
-          return { count: 1 };
-        }),
-        findUniqueOrThrow: jest.fn(async () => ({ id: 'wallet', balance })),
-      },
-      walletTransaction: { create: jest.fn().mockResolvedValue({ id: 'txn' }) },
+      customer: { findUnique: jest.fn(), update: jest.fn() },
+      wallet: { upsert: jest.fn(), updateMany: jest.fn() },
+      walletTransaction: { create: jest.fn() },
+      $transaction: jest.fn(),
     };
-    db.$transaction = (work: any) => work(db);
     const service = new CustomersService(db);
-    const dto = { type: 'DEBIT', amount: 80, description: 'Fixture debit' } as const;
-    const results = await Promise.allSettled([
+    const dto = { type: 'CREDIT', amount: 500, description: 'Manual edit attempt' } as const;
+    await expect(
       service.adjustWallet('c', dto, { sub: 'admin', name: 'Admin' } as any),
-      service.adjustWallet('c', dto, { sub: 'admin', name: 'Admin' } as any),
-    ]);
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
-      reason: expect.any(BadRequestException),
-    });
-    expect(balance).toBe(20);
-    expect(db.walletTransaction.create).toHaveBeenCalledTimes(1);
-    expect(db.walletTransaction.create.mock.calls[0][0].data.balanceAfter).toBe(20);
+    ).rejects.toThrow(ForbiddenException);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(db.wallet.updateMany).not.toHaveBeenCalled();
+    expect(db.walletTransaction.create).not.toHaveBeenCalled();
   });
 });

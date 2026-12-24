@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { liveMapApi } from '../api';
 
-export const useLiveMap = () => {
+export const useLiveMap = (enabled = true) => {
   const query = useQuery({
     queryKey: ['live-bookings'],
     queryFn: liveMapApi.getLiveBookings,
     refetchInterval: 10000,
+    enabled,
   });
 
   return {

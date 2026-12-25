@@ -1688,17 +1688,23 @@ export class InternalSyncService {
   }
 
   async syncCompanion(dto: {
-    id: string;
+    id?: string;
+    companionId?: string;
     name?: string;
     phone?: string;
     city?: string;
     accountStatus?: string;
+    isOnline?: boolean;
+    isAvailable?: boolean;
+    presenceReason?: string | null;
+    lastActiveAt?: string | null;
   }) {
-    if (!dto?.id) {
+    const companionId = (dto?.id || dto?.companionId || '').trim();
+    if (!companionId) {
       throw new BadRequestException('Companion id is required for Admin sync.');
     }
 
-    const existing = await this.prisma.companion.findUnique({ where: { id: dto.id } });
+    const existing = await this.prisma.companion.findUnique({ where: { id: companionId } });
     const city = await this.resolveActiveCity(undefined, dto.city, false);
 
     if (existing) {
@@ -1710,11 +1716,22 @@ export class InternalSyncService {
           ...(city ? { cityId: city.id } : {}),
         },
       });
-      return { success: true, companionId: updated.id };
+      return {
+        success: true,
+        companionId: updated.id,
+        presenceSynced: typeof dto.isOnline === 'boolean',
+        isOnline: typeof dto.isOnline === 'boolean' ? dto.isOnline : undefined,
+        presenceReason: dto.presenceReason ?? null,
+      };
     }
 
     if (!dto.phone?.trim()) {
-      throw new BadRequestException('Companion phone is required to create an Admin mirror.');
+      return {
+        success: true,
+        companionId,
+        skippedMirror: true,
+        reason: 'Mirror record not yet created; presence event acknowledged.',
+      };
     }
     const fallbackCity = city || (await this.prisma.city.findFirst({ where: { active: true } }));
     if (!fallbackCity) {
@@ -1722,7 +1739,7 @@ export class InternalSyncService {
     }
 
     const companionPhone = dto.phone.trim();
-    await this.assertUniqueMirrorPhone('companion', companionPhone, dto.id, 'syncCompanion');
+    await this.assertUniqueMirrorPhone('companion', companionPhone, companionId, 'syncCompanion');
     const created = await this.prisma.companion.create({
       data: {
         id: dto.id,

@@ -55,6 +55,42 @@ export function CaseDetailPanel({ caseData, onClose }: Props) {
           </div>
         </div>
 
+        {/* Persisted Verification Check Flags (honest "Not checked" when null) */}
+        <div className="bg-muted/30 p-3 rounded-md border space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Face Match Score:</span>
+            <span
+              className={`font-medium ${caseData.faceMatchScore === null ? 'text-muted-foreground' : caseData.faceMatchScore >= 90 ? 'text-green-600' : caseData.faceMatchScore < 30 ? 'text-red-600' : 'text-orange-500'}`}
+            >
+              {caseData.faceMatchScore === null ? 'Not checked' : `${caseData.faceMatchScore}%`}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Liveness Check:</span>
+            <span
+              className={`font-medium ${caseData.livenessPass === null ? 'text-muted-foreground' : caseData.livenessPass ? 'text-green-600' : 'text-red-600'}`}
+            >
+              {caseData.livenessPass === null
+                ? 'Not checked'
+                : caseData.livenessPass
+                  ? 'Passed'
+                  : 'Failed'}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Document Validity:</span>
+            <span
+              className={`font-medium ${caseData.documentValid === null ? 'text-muted-foreground' : caseData.documentValid ? 'text-green-600' : 'text-red-600'}`}
+            >
+              {caseData.documentValid === null
+                ? 'Not checked'
+                : caseData.documentValid
+                  ? 'Valid'
+                  : 'Invalid'}
+            </span>
+          </div>
+        </div>
+
         {/* Live RBAC-protected Review Evidence Bundle (signed 5-min proxy links + audit log) */}
         {caseData.applicantId ? (
           <ApplicantReviewPanel

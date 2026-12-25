@@ -173,18 +173,32 @@ describe('Verification manual decision integrity', () => {
   );
 
   it('records a resubmission request without claiming the applicant passed or failed', async () => {
+    const prevUrl = process.env.CUSTOMER_API_URL;
+    const prevSecret = process.env.INTERNAL_SERVICE_SECRET;
+    process.env.CUSTOMER_API_URL = 'https://customer.example.test';
+    process.env.INTERNAL_SERVICE_SECRET = 'test-internal-secret-123456';
     const { service, tx } = setup();
     const outbound = jest
       .spyOn(global, 'fetch')
       .mockRejectedValue(new Error('unexpected outbound request'));
-    const result = await service.decideCase(
-      'case-1',
-      { decision: 'REQUEST_RESUBMISSION', reason: 'Document unreadable' },
-      user,
-    );
-    const calls = outbound.mock.calls.length;
-    const sentBody = outbound.mock.calls[0]?.[1]?.body;
-    outbound.mockRestore();
+    let result: any;
+    let calls = 0;
+    let sentBody: any;
+    try {
+      result = await service.decideCase(
+        'case-1',
+        { decision: 'REQUEST_RESUBMISSION', reason: 'Document unreadable' },
+        user,
+      );
+      calls = outbound.mock.calls.length;
+      sentBody = outbound.mock.calls[0]?.[1]?.body;
+    } finally {
+      outbound.mockRestore();
+      if (prevUrl === undefined) delete process.env.CUSTOMER_API_URL;
+      else process.env.CUSTOMER_API_URL = prevUrl;
+      if (prevSecret === undefined) delete process.env.INTERNAL_SERVICE_SECRET;
+      else process.env.INTERNAL_SERVICE_SECRET = prevSecret;
+    }
     expect(calls).toBe(1);
     expect(String(sentBody || '')).toContain('resubmit_required');
     expect(result.meta.downstreamSynced).toBe(false);

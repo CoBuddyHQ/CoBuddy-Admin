@@ -182,7 +182,7 @@ describe('Verification manual decision integrity', () => {
       .spyOn(global, 'fetch')
       .mockRejectedValue(new Error('unexpected outbound request'));
     let result: any;
-    let calls = 0;
+    let calls: number;
     let sentBody: any;
     try {
       result = await service.decideCase(

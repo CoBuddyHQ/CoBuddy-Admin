@@ -49,7 +49,11 @@ export function ProfileChangesPanel({ canDecide }: { canDecide: boolean }) {
   });
 
   const decideMutation = useMutation({
-    mutationFn: async (input: { id: string; decision: 'APPROVED' | 'REJECTED'; reason?: string }) => {
+    mutationFn: async (input: {
+      id: string;
+      decision: 'APPROVED' | 'REJECTED';
+      reason?: string;
+    }) => {
       const res = await axios.post<{
         data: ProfileChangeItem;
         meta?: { downstreamSynced?: boolean };
@@ -109,12 +113,18 @@ export function ProfileChangesPanel({ canDecide }: { canDecide: boolean }) {
       </div>
 
       {feedback ? (
-        <p role="status" className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
+        <p
+          role="status"
+          className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm"
+        >
           {feedback}
         </p>
       ) : null}
       {errorMsg ? (
-        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+        >
           {errorMsg}
         </p>
       ) : null}
@@ -191,10 +201,14 @@ export function ProfileChangesPanel({ canDecide }: { canDecide: boolean }) {
                       <div key={field} className="rounded-md border p-3 text-sm space-y-1">
                         <div className="font-medium capitalize">{field}</div>
                         <div className="text-xs text-muted-foreground">
-                          Current approved: {isPhoto ? (prevVal ? 'Saved photo' : 'None') : String(prevVal ?? '—')}
+                          Current approved:{' '}
+                          {isPhoto ? (prevVal ? 'Saved photo' : 'None') : String(prevVal ?? '—')}
                         </div>
                         <div className="text-xs font-medium">
-                          Requested: {isPhoto ? 'New photo submitted for manual review' : String(nextVal ?? '—')}
+                          Requested:{' '}
+                          {isPhoto
+                            ? 'New photo submitted for manual review'
+                            : String(nextVal ?? '—')}
                         </div>
                       </div>
                     );

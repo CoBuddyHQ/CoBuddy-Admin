@@ -2289,7 +2289,7 @@ export class InternalSyncService {
   }
 
   async syncProfileChangeRequest(dto: SyncProfileChangeRequestDto) {
-    let resolvedCityId: string | null = null;
+    let resolvedCityId: string | null;
     if (dto.applicantType === 'CUSTOMER') {
       const cust = await this.prisma.customer
         .findUnique({ where: { id: dto.applicantId }, select: { cityId: true } })

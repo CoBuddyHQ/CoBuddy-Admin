@@ -64,49 +64,49 @@ export default function VerificationQueuePage() {
       }
       listControls={
         activeTab === 'profile_changes' ? null : (
-        <div className="flex flex-wrap items-center gap-3 w-full min-w-0">
-          <select
-            aria-label="Applicant type"
-            className="h-9 rounded-md border bg-background px-3 text-sm"
-            value={applicantType}
-            onChange={(e) => {
-              setApplicantType(e.target.value);
-              setPage(1);
-              setSelectedCaseId(null);
-            }}
-          >
-            <option value="">All applicants</option>
-            <option value="CUSTOMER">Customers</option>
-            <option value="COMPANION">Companions</option>
-          </select>
-          <select
-            aria-label="Verification status"
-            value={statusFilter}
-            className="h-9 min-w-0 max-w-full rounded-md border bg-background px-3 text-sm"
-            onChange={(event) => {
-              setStatusFilter(event.target.value as VerificationFilter);
-              setPage(1);
-              setSelectedCaseId(null);
-            }}
-          >
-            <option value="ALL">All statuses</option>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Refresh verification queue"
-            title="Refresh verification queue"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-        </div>
+          <div className="flex flex-wrap items-center gap-3 w-full min-w-0">
+            <select
+              aria-label="Applicant type"
+              className="h-9 rounded-md border bg-background px-3 text-sm"
+              value={applicantType}
+              onChange={(e) => {
+                setApplicantType(e.target.value);
+                setPage(1);
+                setSelectedCaseId(null);
+              }}
+            >
+              <option value="">All applicants</option>
+              <option value="CUSTOMER">Customers</option>
+              <option value="COMPANION">Companions</option>
+            </select>
+            <select
+              aria-label="Verification status"
+              value={statusFilter}
+              className="h-9 min-w-0 max-w-full rounded-md border bg-background px-3 text-sm"
+              onChange={(event) => {
+                setStatusFilter(event.target.value as VerificationFilter);
+                setPage(1);
+                setSelectedCaseId(null);
+              }}
+            >
+              <option value="ALL">All statuses</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Refresh verification queue"
+              title="Refresh verification queue"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </div>
         )
       }
       isDetailOpen={activeTab === 'cases' && !!selectedCase}
@@ -114,77 +114,78 @@ export default function VerificationQueuePage() {
         activeTab === 'profile_changes' ? (
           <ProfileChangesPanel canDecide={canDecide} />
         ) : (
-        <div className="min-w-0 space-y-4">
-          {query.isError ? (
-            <div role="alert" className="space-y-3 py-6">
-              <p>Unable to load verification cases.</p>
-              <Button
-                variant="outline"
-                disabled={query.isFetching}
-                onClick={() => void query.refetch()}
-              >
-                <RefreshCw className="h-4 w-4" /> Retry
-              </Button>
-            </div>
-          ) : query.isPending ? (
-            <p role="status" className="py-6">
-              Loading verification cases...
-            </p>
-          ) : query.cases.length === 0 ? (
-            <p role="status" className="py-6">
-              No verification cases found.
-            </p>
-          ) : (
-            <VerificationQueueTable
-              cases={query.cases}
-              selectedCaseId={selectedCaseId}
-              onSelectCase={setSelectedCaseId}
-            />
-          )}
-          {!query.isError && query.meta && (
-            <nav
-              aria-label="Verification pagination"
-              className="flex flex-wrap items-center justify-between gap-3 border-t py-3 text-sm"
-            >
-              <span>{query.meta.totalItems} cases</span>
-              <div className="flex items-center gap-3">
+          <div className="min-w-0 space-y-4">
+            {query.isError ? (
+              <div role="alert" className="space-y-3 py-6">
+                <p>Unable to load verification cases.</p>
                 <Button
                   variant="outline"
-                  size="icon"
-                  aria-label="Previous verification page"
-                  title="Previous verification page"
-                  disabled={query.isFetching || page <= 1}
-                  onClick={() => {
-                    setPage((value) => value - 1);
-                    setSelectedCaseId(null);
-                  }}
+                  disabled={query.isFetching}
+                  onClick={() => void query.refetch()}
                 >
-                  <ArrowLeft className="h-4 w-4" />
-                </Button>
-                <span>
-                  Page {page} of {Math.max(1, query.meta.totalPages)}
-                </span>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Next verification page"
-                  title="Next verification page"
-                  disabled={query.isFetching || !query.meta.hasNext}
-                  onClick={() => {
-                    setPage((value) => value + 1);
-                    setSelectedCaseId(null);
-                  }}
-                >
-                  <ArrowRight className="h-4 w-4" />
+                  <RefreshCw className="h-4 w-4" /> Retry
                 </Button>
               </div>
-            </nav>
-          )}
-        </div>
+            ) : query.isPending ? (
+              <p role="status" className="py-6">
+                Loading verification cases...
+              </p>
+            ) : query.cases.length === 0 ? (
+              <p role="status" className="py-6">
+                No verification cases found.
+              </p>
+            ) : (
+              <VerificationQueueTable
+                cases={query.cases}
+                selectedCaseId={selectedCaseId}
+                onSelectCase={setSelectedCaseId}
+              />
+            )}
+            {!query.isError && query.meta && (
+              <nav
+                aria-label="Verification pagination"
+                className="flex flex-wrap items-center justify-between gap-3 border-t py-3 text-sm"
+              >
+                <span>{query.meta.totalItems} cases</span>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Previous verification page"
+                    title="Previous verification page"
+                    disabled={query.isFetching || page <= 1}
+                    onClick={() => {
+                      setPage((value) => value - 1);
+                      setSelectedCaseId(null);
+                    }}
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                  <span>
+                    Page {page} of {Math.max(1, query.meta.totalPages)}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Next verification page"
+                    title="Next verification page"
+                    disabled={query.isFetching || !query.meta.hasNext}
+                    onClick={() => {
+                      setPage((value) => value + 1);
+                      setSelectedCaseId(null);
+                    }}
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </nav>
+            )}
+          </div>
         )
       }
       detailPanel={
-        activeTab === 'cases' && selectedCase && (
+        activeTab === 'cases' &&
+        selectedCase && (
           <CaseDetailPanel caseData={selectedCase} onClose={() => setSelectedCaseId(null)} />
         )
       }

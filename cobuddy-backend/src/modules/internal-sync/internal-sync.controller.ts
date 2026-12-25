@@ -22,6 +22,7 @@ import { SyncDisputeDto } from './dto/sync-dispute.dto';
 import { SyncLegalConsentDto } from './dto/sync-legal-consent.dto';
 import { StopSessionLocationDto, SyncSessionLocationDto } from './dto/sync-session-location.dto';
 import { AcknowledgeViolationDto, SyncAppealDto } from './dto/sync-appeal.dto';
+import { SyncProfileChangeRequestDto } from './dto/sync-profile-change-request.dto';
 
 @Controller('internal')
 export class InternalSyncController {
@@ -170,5 +171,13 @@ export class InternalSyncController {
   @HttpCode(HttpStatus.OK)
   async acknowledgePolicyViolation(@Body() dto: AcknowledgeViolationDto) {
     return this.service.acknowledgePolicyViolation(dto);
+  }
+
+  @Post('profile-change-requests/sync')
+  @Public()
+  @UseGuards(InternalServiceGuard)
+  @HttpCode(HttpStatus.OK)
+  async syncProfileChangeRequest(@Body() dto: SyncProfileChangeRequestDto) {
+    return this.service.syncProfileChangeRequest(dto);
   }
 }

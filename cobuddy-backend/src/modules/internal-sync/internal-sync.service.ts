@@ -26,6 +26,7 @@ import { SyncTicketDto, SyncTicketMessageDto } from './dto/sync-ticket.dto';
 import { SyncLegalConsentDto } from './dto/sync-legal-consent.dto';
 import { StopSessionLocationDto, SyncSessionLocationDto } from './dto/sync-session-location.dto';
 import { AcknowledgeViolationDto, SyncAppealDto } from './dto/sync-appeal.dto';
+import { SyncProfileChangeRequestDto } from './dto/sync-profile-change-request.dto';
 import { randomUUID } from 'crypto';
 import { SessionsRealtimeService } from './sessions-realtime.service';
 
@@ -2285,5 +2286,68 @@ export class InternalSyncService {
       violationId: report.id,
       acknowledgedAt,
     };
+  }
+
+  async syncProfileChangeRequest(dto: SyncProfileChangeRequestDto) {
+    let resolvedCityId: string | null = null;
+    if (dto.applicantType === 'CUSTOMER') {
+      const cust = await this.prisma.customer
+        .findUnique({ where: { id: dto.applicantId }, select: { cityId: true } })
+        .catch(() => null);
+      resolvedCityId = cust?.cityId ?? null;
+    } else {
+      const comp = await this.prisma.companion
+        .findUnique({ where: { id: dto.applicantId }, select: { cityId: true } })
+        .catch(() => null);
+      resolvedCityId = comp?.cityId ?? null;
+    }
+
+    const existing = await this.prisma.profileChangeRequest.findUnique({
+      where: { id: dto.id },
+    });
+    // Never allow a stale retry/sync to reopen an already decided request.
+    if (existing && existing.status !== 'PENDING_REVIEW') {
+      return { success: true, ignoredStale: true, status: existing.status, id: existing.id };
+    }
+
+    const requestedStatus = dto.status || 'PENDING_REVIEW';
+    const createdAt = dto.createdAt ? new Date(dto.createdAt) : new Date();
+    const record = await this.prisma.profileChangeRequest.upsert({
+      where: { id: dto.id },
+      create: {
+        id: dto.id,
+        applicantType: dto.applicantType,
+        applicantId: dto.applicantId,
+        applicantName: dto.applicantName || null,
+        applicantPhone: dto.applicantPhone || null,
+        cityId: resolvedCityId,
+        cityName: dto.cityName || null,
+        requestedFields: dto.requestedFields as Prisma.InputJsonValue,
+        previousSnapshot: dto.previousSnapshot as Prisma.InputJsonValue,
+        reason: dto.reason || null,
+        status: requestedStatus,
+        faceMatchStatus: dto.faceMatchStatus || null,
+        createdAt: Number.isFinite(createdAt.getTime()) ? createdAt : new Date(),
+        auditLog: [
+          {
+            action: 'SYNCED_FROM_APP',
+            actor: dto.applicantType,
+            timestamp: new Date().toISOString(),
+            notes: dto.reason || 'Submitted for authorized review',
+          },
+        ],
+      },
+      update: {
+        applicantName: dto.applicantName || existing?.applicantName || null,
+        applicantPhone: dto.applicantPhone || existing?.applicantPhone || null,
+        cityId: resolvedCityId ?? existing?.cityId ?? null,
+        cityName: dto.cityName || existing?.cityName || null,
+        requestedFields: dto.requestedFields as Prisma.InputJsonValue,
+        previousSnapshot: dto.previousSnapshot as Prisma.InputJsonValue,
+        reason: dto.reason ?? existing?.reason ?? null,
+        faceMatchStatus: dto.faceMatchStatus ?? existing?.faceMatchStatus ?? null,
+      },
+    });
+    return { success: true, id: record.id, status: record.status };
   }
 }

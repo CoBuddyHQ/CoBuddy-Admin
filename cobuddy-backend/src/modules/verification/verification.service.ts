@@ -15,6 +15,7 @@ import {
 } from '@prisma/client';
 import { ListCasesDto } from './dto/list-cases.dto';
 import { DecisionDto } from './dto/decision.dto';
+import { ProfileChangeDecisionDto } from './dto/profile-change-decision.dto';
 import { UpdateThresholdsDto } from './dto/update-thresholds.dto';
 import { AuthStaffPayload } from '@/common/decorators/current-user.decorator';
 import { scopedCities } from '@/common/auth/city-scope';
@@ -341,5 +342,163 @@ export class VerificationService {
         throw new ConflictException('Verification settings changed. Reload before saving again.');
       throw error;
     }
+  }
+
+  async listProfileChanges(
+    params: { status?: string; applicantType?: string; page?: number; pageSize?: number },
+    user: AuthStaffPayload,
+  ) {
+    const page = Math.max(1, Number.isFinite(params.page) ? Math.floor(params.page!) : 1);
+    const pageSize = Math.min(
+      50,
+      Math.max(1, Number.isFinite(params.pageSize) ? Math.floor(params.pageSize!) : 20),
+    );
+    const skip = (page - 1) * pageSize;
+
+    const where: Prisma.ProfileChangeRequestWhereInput = {};
+    const cities = scopedCities(user);
+    if (cities !== undefined) {
+      where.cityId = { in: cities };
+    }
+    if (params.status && ['PENDING_REVIEW', 'APPROVED', 'REJECTED'].includes(params.status)) {
+      where.status = params.status;
+    }
+    if (params.applicantType && ['CUSTOMER', 'COMPANION'].includes(params.applicantType)) {
+      where.applicantType = params.applicantType;
+    }
+
+    const [items, total] = await Promise.all([
+      this.prisma.profileChangeRequest.findMany({
+        where,
+        skip,
+        take: pageSize,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+      this.prisma.profileChangeRequest.count({ where }),
+    ]);
+
+    return {
+      data: items,
+      meta: {
+        page,
+        pageSize,
+        totalItems: total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        hasNext: skip + items.length < total,
+        hasPrevious: page > 1,
+      },
+    };
+  }
+
+  async decideProfileChange(id: string, dto: ProfileChangeDecisionDto, user: AuthStaffPayload) {
+    if (dto.decision === 'REJECTED' && !String(dto.reason || '').trim()) {
+      throw new BadRequestException('A rejection reason is required.');
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.profileChangeRequest.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException('Profile change request not found');
+      const cities = scopedCities(user);
+      if (cities !== undefined && (!existing.cityId || !cities.includes(existing.cityId))) {
+        throw new NotFoundException('Profile change request not found');
+      }
+      if (existing.status !== 'PENDING_REVIEW') {
+        throw new ConflictException('This profile change request has already been decided.');
+      }
+
+      const now = new Date();
+      const prevAudit = Array.isArray(existing.auditLog) ? (existing.auditLog as any[]) : [];
+      const claim = await tx.profileChangeRequest.updateMany({
+        where: { id, status: 'PENDING_REVIEW' },
+        data: {
+          status: dto.decision,
+          reviewNotes: dto.reason?.trim() || null,
+          reviewedByStaffId: user.sub,
+          reviewedByName: user.name,
+          faceMatchStatus: dto.faceMatchStatus ?? existing.faceMatchStatus,
+          decidedAt: now,
+          auditLog: [
+            ...prevAudit,
+            {
+              action: `DECISION_${dto.decision}`,
+              actor: user.name,
+              actorId: user.sub,
+              timestamp: now.toISOString(),
+              notes: dto.reason?.trim() || null,
+            },
+          ],
+        },
+      });
+      if (claim.count !== 1) {
+        throw new ConflictException(
+          'This profile change request was decided by another reviewer. Refresh the queue.',
+        );
+      }
+
+      if (dto.decision === 'APPROVED') {
+        const reqFields = (existing.requestedFields as Record<string, any>) || {};
+        if (existing.applicantType === 'CUSTOMER' && typeof reqFields.name === 'string') {
+          await tx.customer.updateMany({
+            where: { id: existing.applicantId },
+            data: { name: reqFields.name },
+          });
+        } else if (existing.applicantType === 'COMPANION') {
+          const compData: Record<string, any> = {};
+          if (typeof reqFields.displayName === 'string') compData.name = reqFields.displayName;
+          else if (typeof reqFields.legalName === 'string') compData.name = reqFields.legalName;
+          if (Object.keys(compData).length > 0) {
+            await tx.companion.updateMany({
+              where: { id: existing.applicantId },
+              data: compData,
+            });
+          }
+        }
+      }
+
+      return tx.profileChangeRequest.findUniqueOrThrow({ where: { id } });
+    });
+
+    let downstreamSynced = false;
+    const internalSecret = (process.env.INTERNAL_SERVICE_SECRET || '').trim();
+    const targetBaseUrl =
+      updated.applicantType === 'COMPANION'
+        ? (process.env.COMPANION_API_URL || '').trim()
+        : (process.env.CUSTOMER_API_URL || '').trim();
+    if (internalSecret && targetBaseUrl) {
+      try {
+        const res = await fetch(
+          `${targetBaseUrl.replace(/\/+$/, '')}/api/v1/internal/profile-change-requests/${encodeURIComponent(updated.id)}/decision`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': internalSecret,
+            },
+            body: JSON.stringify({
+              status: dto.decision,
+              reviewNotes: dto.reason?.trim() || undefined,
+              reviewedByStaffId: user.sub,
+              reviewedByName: user.name,
+              faceMatchStatus: dto.faceMatchStatus || undefined,
+            }),
+            signal: AbortSignal.timeout(12_000),
+          },
+        );
+        downstreamSynced = res.ok;
+      } catch (err: any) {
+        this.logger.warn(
+          `Profile change callback failed for ${updated.id}: ${err?.message || 'unknown error'}`,
+        );
+      }
+    }
+
+    return {
+      data: updated,
+      downstreamSynced,
+      meta: { downstreamSynced },
+      message: downstreamSynced
+        ? `Profile change ${dto.decision.toLowerCase()}.`
+        : `Profile change ${dto.decision.toLowerCase()} in Admin, but downstream sync did not complete.`,
+    };
   }
 }

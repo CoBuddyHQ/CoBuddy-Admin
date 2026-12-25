@@ -1640,3 +1640,30 @@ model BroadcastDelivery {
   @@unique([announcementId, recipientId, recipientType])
   @@index([status])
 }
+
+model ProfileChangeRequest {
+  id                String    @id
+  applicantType     String
+  applicantId       String
+  applicantName     String?
+  applicantPhone    String?
+  cityId            String?
+  cityName          String?
+  requestedFields   Json
+  previousSnapshot  Json
+  reason            String?
+  status            String    @default("PENDING_REVIEW")
+  reviewNotes       String?
+  reviewedByStaffId String?
+  reviewedByName    String?
+  faceMatchStatus   String?
+  auditLog          Json      @default("[]")
+  decidedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([applicantId, status])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([cityId])
+  @@map("profile_change_requests")
+}

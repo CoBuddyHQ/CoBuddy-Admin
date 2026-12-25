@@ -298,7 +298,7 @@ test('Companion Directory supports server-side presence filtering, honest outbox
   await page.goto('/companions');
 
   await expect(page.getByText('Ananya Verma')).toBeVisible();
-  await expect(page.getByRole('table').getByText('Online · Available')).toBeVisible();
+  await expect(page.getByRole('table').getByText('Online · Book Now + Scheduled')).toBeVisible();
   await expect(page.getByRole('table').getByText('Stale (>30m)')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('companions-1440-light.png'), fullPage: true });
 

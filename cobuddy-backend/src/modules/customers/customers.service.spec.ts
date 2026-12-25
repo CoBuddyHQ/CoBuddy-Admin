@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { CustomersService } from './customers.service';
 import { CompanionsService } from '../companions/companions.service';
 import {
@@ -8,10 +8,26 @@ import {
 } from '@/common/public-selects';
 
 describe('Directory responses and wallet adjustments', () => {
-  it('uses explicit public selects for customer reads and mutations', async () => {
+  const prevSecret = process.env.INTERNAL_SERVICE_SECRET;
+  const prevCustomerUrl = process.env.CUSTOMER_API_URL;
+  const prevCompanionUrl = process.env.COMPANION_API_URL;
+
+  beforeEach(() => {
+    process.env.INTERNAL_SERVICE_SECRET = 'unit-test-secret-value';
+    process.env.CUSTOMER_API_URL = 'https://customer.example.test';
+    process.env.COMPANION_API_URL = 'https://companion.example.test';
+  });
+
+  afterAll(() => {
+    process.env.INTERNAL_SERVICE_SECRET = prevSecret;
+    process.env.CUSTOMER_API_URL = prevCustomerUrl;
+    process.env.COMPANION_API_URL = prevCompanionUrl;
+  });
+
+  it('uses explicit public selects and honest sync status for customer mutations', async () => {
     const db: any = {
       customer: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'c' }),
+        findUnique: jest.fn().mockResolvedValue({ id: 'c', phone: '+919999999999' }),
         update: jest.fn().mockResolvedValue({ id: 'c' }),
       },
     };
@@ -21,24 +37,34 @@ describe('Directory responses and wallet adjustments', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(null, { status: 204 }));
     try {
-      await service.updateStatus('c', { status: 'SUSPENDED' });
+      const res = await service.updateStatus('c', { status: 'SUSPENDED' });
       expect(sync).toHaveBeenCalledWith(
         expect.stringMatching(/\/customers\/c\/ban$/),
         expect.objectContaining({ method: 'POST' }),
       );
+      expect(res.syncStatus).toBe('SYNCED');
     } finally {
       sync.mockRestore();
     }
-    await service.updateVerificationStatus('c', { verificationStatus: 'VERIFIED' });
+    await expect(
+      service.updateVerificationStatus('c', { verificationStatus: 'VERIFIED' }),
+    ).rejects.toThrow(ConflictException);
     expect(db.customer.findUnique.mock.calls[0][0].select).toMatchObject(CUSTOMER_PUBLIC_SELECT);
     for (const [query] of db.customer.update.mock.calls)
       expect(query.select).toEqual(CUSTOMER_PUBLIC_SELECT);
     expect(CUSTOMER_PUBLIC_SELECT).not.toHaveProperty('passwordHash');
   });
 
-  it('never selects companion passwords or full bank account numbers', async () => {
+  it('exposes safe presence fields and never selects passwords or full bank account numbers', async () => {
     const db: any = {
-      companion: { findUnique: jest.fn().mockResolvedValue({ id: 'c' }) },
+      companion: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'c',
+          isOnline: true,
+          isAvailable: true,
+          presenceUpdatedAt: new Date(),
+        }),
+      },
       bankAccount: {
         findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn().mockResolvedValue({ id: 'bank' }),
@@ -46,7 +72,7 @@ describe('Directory responses and wallet adjustments', () => {
       },
     };
     const service = new CompanionsService(db);
-    await service.findOne('c');
+    const found = await service.findOne('c');
     await service.getBankAccounts('c');
     await service.approveBankAccount('c', 'bank');
     expect(db.companion.findUnique.mock.calls[0][0].select.bankAccounts.select).toEqual(
@@ -54,8 +80,18 @@ describe('Directory responses and wallet adjustments', () => {
     );
     expect(db.bankAccount.findMany.mock.calls[0][0].select).toEqual(BANK_ACCOUNT_PUBLIC_SELECT);
     expect(db.bankAccount.update.mock.calls[0][0].select).toEqual(BANK_ACCOUNT_PUBLIC_SELECT);
+    expect(COMPANION_PUBLIC_SELECT).toMatchObject({
+      isOnline: true,
+      isAvailable: true,
+      presenceReason: true,
+      presenceUpdatedAt: true,
+    });
+    expect(found.data.effectivePresence).toBe('AVAILABLE');
     expect(COMPANION_PUBLIC_SELECT).not.toHaveProperty('passwordHash');
     expect(BANK_ACCOUNT_PUBLIC_SELECT).not.toHaveProperty('accountNumber');
+    await expect(
+      service.updateVerificationStatus('c', { verificationStatus: 'VERIFIED' }),
+    ).rejects.toThrow(ConflictException);
   });
 
   it('blocks arbitrary manual wallet balance edits with ForbiddenException', async () => {

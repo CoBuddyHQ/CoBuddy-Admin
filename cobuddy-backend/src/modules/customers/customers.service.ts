@@ -1,5 +1,14 @@
-import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+  Optional,
+  Logger,
+} from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.module';
+import { AdminOutboxService } from '@/modules/internal-sync/admin-outbox.service';
 import { CustomerQueryDto } from './dto/customer-query.dto';
 import { UpdateCustomerStatusDto } from './dto/update-status.dto';
 import { UpdateCustomerVerificationDto } from './dto/update-verification.dto';
@@ -12,7 +21,12 @@ import { CUSTOMER_PUBLIC_SELECT } from '@/common/public-selects';
 
 @Injectable()
 export class CustomersService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(CustomersService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private readonly outbox?: AdminOutboxService,
+  ) {}
 
   async findAll(q: CustomerQueryDto, req: any) {
     let where: Prisma.CustomerWhereInput = {};
@@ -24,6 +38,7 @@ export class CustomersService {
         { name: { contains: q.search, mode: 'insensitive' } },
         { phone: { contains: q.search } },
         { email: { contains: q.search, mode: 'insensitive' } },
+        { id: { contains: q.search, mode: 'insensitive' } },
       ];
     }
     where = applyCityScope(where, req);
@@ -68,61 +83,119 @@ export class CustomersService {
     return { data: customer };
   }
 
-  private readonly logger = new Logger(CustomersService.name);
-
   async updateStatus(id: string, dto: UpdateCustomerStatusDto) {
     const customer = await this.prisma.customer.findUnique({ where: { id } });
     if (!customer) throw new NotFoundException('Customer not found');
-    const updated = await this.prisma.customer.update({
-      where: { id },
-      data: { status: dto.status },
-      select: CUSTOMER_PUBLIC_SELECT,
-    });
 
     const isBanned = dto.status === 'SUSPENDED' || dto.status === 'BANNED';
-    const customerApiUrl = (process.env.CUSTOMER_API_URL || 'http://customer-backend:4002').replace(
-      /\/+$/,
-      '',
-    );
-    try {
-      const response = await fetch(
-        `${customerApiUrl}/api/v1/internal/bookings/customers/${encodeURIComponent(id)}/ban`,
-        {
-          method: 'POST',
-          signal: AbortSignal.timeout(5000),
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Service-Key':
-              process.env.INTERNAL_SERVICE_SECRET ||
-              'local-audit-placeholder-not-a-secret-20261018',
-          },
-          body: JSON.stringify({
-            isBanned,
-            reason: `Account status updated to ${dto.status} by Admin`,
-            phone: customer.phone,
-          }),
-        },
-      );
-      if (!response.ok) throw new Error(`Customer API returned HTTP ${response.status}`);
-      this.logger.log(
-        `Synced customer ${id} ban status (isBanned: ${isBanned}) to customer-backend`,
-      );
-    } catch (e: any) {
-      this.logger.warn(`Failed to dispatch S2S customer ban update: ${e?.message}`);
+    const customerApiUrl = (process.env.CUSTOMER_API_URL || '').trim().replace(/\/+$/, '');
+    const idempotencyKey = `customer-status:${id}:${dto.status}:${randomUUID()}`;
+    const targetUrl = `${customerApiUrl || 'http://unconfigured-customer-backend'}/api/v1/internal/bookings/customers/${encodeURIComponent(id)}/ban`;
+    const outboxInput = {
+      eventType: 'CUSTOMER_STATUS_UPDATE',
+      resourceType: 'CUSTOMER' as const,
+      resourceId: id,
+      targetService: 'customer-backend' as const,
+      targetUrl,
+      idempotencyKey,
+      payload: {
+        isBanned,
+        status: dto.status,
+        reason: `Account status updated to ${dto.status} by Admin`,
+        phone: customer.phone,
+      },
+    };
+
+    let updated: any;
+    let outboxId: string | null = null;
+    if (typeof this.prisma.$transaction === 'function' && this.outbox) {
+      const txResult = await this.prisma.$transaction(async (tx) => {
+        const record = await tx.customer.update({
+          where: { id },
+          data: { status: dto.status },
+          select: CUSTOMER_PUBLIC_SELECT,
+        });
+        const entry = await this.outbox!.enqueueInTx(tx, outboxInput);
+        return { record, entry };
+      });
+      updated = txResult.record;
+      outboxId = txResult.entry?.id ?? null;
+    } else {
+      updated = await this.prisma.customer.update({
+        where: { id },
+        data: { status: dto.status },
+        select: CUSTOMER_PUBLIC_SELECT,
+      });
     }
 
-    return { data: updated, message: `Customer status updated to ${dto.status}` };
+    let syncStatus: 'SYNCED' | 'PENDING' | 'FAILED' | 'BLOCKED' = 'BLOCKED';
+    let syncError: string | null = null;
+    if (!customerApiUrl) {
+      syncError = 'CUSTOMER_API_URL is not configured on Admin backend.';
+      this.logger.warn(`Customer ${id} status sync blocked: ${syncError}`);
+      if (outboxId && (this.prisma as any)?.adminSyncOutbox?.update) {
+        await this.prisma.adminSyncOutbox.update({
+          where: { id: outboxId },
+          data: { status: 'BLOCKED', lastError: syncError },
+        });
+      }
+    } else if (outboxId && this.outbox) {
+      const dispatch = await this.outbox.dispatchById(outboxId);
+      syncStatus = dispatch.syncStatus;
+      syncError = dispatch.syncError;
+    } else if (this.outbox) {
+      const dispatch = await this.outbox.dispatchDirect(outboxInput);
+      syncStatus = dispatch.syncStatus;
+      syncError = dispatch.syncError;
+    } else {
+      const secret = (process.env.INTERNAL_SERVICE_SECRET || '').trim();
+      if (!secret) {
+        syncStatus = 'BLOCKED';
+        syncError = 'INTERNAL_SERVICE_SECRET is not configured on Admin backend.';
+      } else {
+        try {
+          const response = await fetch(targetUrl, {
+            method: 'POST',
+            signal: AbortSignal.timeout(8000),
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-Service-Key': secret,
+              'X-Idempotency-Key': idempotencyKey,
+            },
+            body: JSON.stringify(outboxInput.payload),
+          });
+          if (!response.ok) {
+            syncStatus = 'FAILED';
+            syncError = `customer-backend returned HTTP ${response.status}`;
+          } else {
+            syncStatus = 'SYNCED';
+          }
+        } catch (e: any) {
+          syncStatus = 'FAILED';
+          syncError = String(e?.message || 'Failed to reach customer-backend').slice(0, 180);
+        }
+      }
+    }
+
+    const message =
+      syncStatus === 'SYNCED'
+        ? `Customer status updated to ${dto.status} and synced to mobile app.`
+        : `Customer status saved as ${dto.status} locally, but mobile sync is ${syncStatus}${syncError ? ` (${syncError})` : ''}. Queued for retry.`;
+
+    return {
+      data: updated,
+      meta: { syncStatus, syncError, outboxId },
+      syncStatus,
+      syncError,
+      outboxId,
+      message,
+    };
   }
 
-  async updateVerificationStatus(id: string, dto: UpdateCustomerVerificationDto) {
-    const customer = await this.prisma.customer.findUnique({ where: { id } });
-    if (!customer) throw new NotFoundException('Customer not found');
-    const updated = await this.prisma.customer.update({
-      where: { id },
-      data: { verificationStatus: dto.verificationStatus },
-      select: CUSTOMER_PUBLIC_SELECT,
-    });
-    return { data: updated, message: `Verification status updated to ${dto.verificationStatus}` };
+  async updateVerificationStatus(_id: string, _dto: UpdateCustomerVerificationDto) {
+    throw new ConflictException(
+      'Direct verification status overrides are disabled. Review evidence and decide via the Verification Queue (/verification) so the decision syncs authoritatively to the Customer app.',
+    );
   }
 
   async getReports(id: string, q: PaginationQueryDto) {

@@ -55,6 +55,14 @@ export default function RefundsPage() {
         title="Refunds & Booking Policies"
         description="Track original-payment and booking-only CoBuddy Credits refunds. Approving does not settle funds; settlement requires verified provider confirmation."
       />
+      <div
+        role="note"
+        className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
+      >
+        <strong>Settlement Safeguard Active:</strong> &ldquo;Process Refund&rdquo; is disabled
+        because Admin refund execution is not connected to a live payment provider webhook rail
+        (backend returns HTTP 503). Approve/reject workflow review and policy editing remain active.
+      </div>
 
       {isLoading || (settings && !formData) ? (
         <div>Loading...</div>
@@ -129,9 +137,12 @@ export default function RefundsPage() {
                         {r.status === 'APPROVED' ? (
                           <Button
                             size="sm"
+                            variant="outline"
+                            disabled
+                            title="Disabled: provider refund settlement rail not connected (HTTP 503 safeguard)"
                             onClick={() => processRefund({ id: r.id, action: 'PROCESS' })}
                           >
-                            Process Refund
+                            Process Refund (Unavailable)
                           </Button>
                         ) : r.status === 'REQUESTED' ? (
                           <DropdownMenu>

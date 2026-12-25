@@ -2,6 +2,14 @@ import { CustomerRecord, BookingHistoryEntry, TransactionEntry } from './types';
 import axios from '@/lib/api/client';
 import type { Paginated } from '@/types/pagination';
 
+export interface CustomerListParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: 'ACTIVE' | 'SUSPENDED' | 'BANNED';
+  verificationStatus?: 'VERIFIED' | 'PENDING' | 'REJECTED';
+}
+
 const mapCustomer = (item: any): CustomerRecord => ({
   id: item.id,
   name: item.name,
@@ -16,17 +24,37 @@ const mapCustomer = (item: any): CustomerRecord => ({
 });
 
 export const customersApi = {
-  getCustomers: async (page = 1): Promise<Paginated<CustomerRecord>> => {
-    const res = await axios.get('/customers', { params: { page, pageSize: 20 } });
+  getCustomers: async (
+    paramsOrPage: number | CustomerListParams = {},
+  ): Promise<Paginated<CustomerRecord>> => {
+    const params: CustomerListParams =
+      typeof paramsOrPage === 'number' ? { page: paramsOrPage } : paramsOrPage;
+    const query: Record<string, string | number> = {
+      page: params.page ?? 1,
+      pageSize: params.pageSize ?? 20,
+    };
+    if (params.search?.trim()) query.search = params.search.trim();
+    if (params.status) query.status = params.status;
+    if (params.verificationStatus) query.verificationStatus = params.verificationStatus;
+    const res = await axios.get('/customers', { params: query });
     const items = res.data.data?.data ?? res.data.data ?? [];
-    return { data: items.map(mapCustomer), meta: res.data.meta };
+    return { data: items.map(mapCustomer), meta: res.data.meta ?? res.data.data?.meta };
   },
   getCustomerById: async (id: string): Promise<CustomerRecord | undefined> => {
     const res = await axios.get(`/customers/${id}`);
     return mapCustomer(res.data.data);
   },
-  updateStatus: async (id: string, status: CustomerRecord['status']): Promise<void> => {
-    await axios.patch(`/customers/${id}/status`, { status });
+  updateStatus: async (
+    id: string,
+    status: CustomerRecord['status'],
+  ): Promise<{ syncStatus?: string; syncError?: string | null; message?: string }> => {
+    const res = await axios.patch(`/customers/${id}/status`, { status });
+    const meta = res.data?.meta ?? {};
+    return {
+      syncStatus: meta.syncStatus ?? res.data?.syncStatus,
+      syncError: meta.syncError ?? res.data?.syncError ?? null,
+      message: res.data?.message,
+    };
   },
   getBookingHistory: async (id: string, page = 1): Promise<Paginated<BookingHistoryEntry>> => {
     const res = await axios.get(`/customers/${id}/booking-history`, {

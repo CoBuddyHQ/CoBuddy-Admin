@@ -77,7 +77,10 @@ export default function PayoutsPage() {
   return (
     <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <PageHeader title="Payout Records" />
+        <PageHeader
+          title="Payout Records"
+          description="Live payout settlement verification is safeguarded (HTTP 503) until a payout provider webhook rail is connected."
+        />
         <div className="flex items-center gap-3">
           <select
             aria-label="Payout status"
@@ -106,6 +109,15 @@ export default function PayoutsPage() {
             <RefreshCw className="h-4 w-4" />
           </Button>
         </div>
+      </div>
+      <div
+        role="note"
+        className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
+      >
+        <strong>Settlement Safeguard Active (Test / Sandbox Mode):</strong> &ldquo;Record
+        payment&rdquo; is disabled because automated payout provider settlement verification
+        (RazorpayX webhooks) is not connected. Hold, lift hold, and failed status tracking remain
+        available. No real transfers are executed here.
       </div>
       {query.isError ? (
         <p role="alert">Unable to load payouts. Refresh to retry.</p>
@@ -203,19 +215,32 @@ export default function PayoutsPage() {
                             <MoreHorizontal className="h-4 w-4" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent>
-                            {actions.map((action) => (
-                              <DropdownMenuItem
-                                key={action}
-                                disabled={action === 'process' && !payout.bankAccount?.verified}
-                                onClick={() => {
-                                  mutation.reset();
-                                  setSelection({ payout, action });
-                                  setValue('');
-                                }}
-                              >
-                                {labels[action]}
-                              </DropdownMenuItem>
-                            ))}
+                            {actions.map((action) => {
+                              const isSettlementBlocked = action === 'mark-paid';
+                              const isUnverifiedDest =
+                                action === 'process' && !payout.bankAccount?.verified;
+                              return (
+                                <DropdownMenuItem
+                                  key={action}
+                                  disabled={isSettlementBlocked || isUnverifiedDest}
+                                  title={
+                                    isSettlementBlocked
+                                      ? 'Disabled: payout provider settlement webhook not connected (HTTP 503 safeguard)'
+                                      : isUnverifiedDest
+                                        ? 'Disabled: verify destination bank/UPI account first'
+                                        : undefined
+                                  }
+                                  onClick={() => {
+                                    mutation.reset();
+                                    setSelection({ payout, action });
+                                    setValue('');
+                                  }}
+                                >
+                                  {labels[action]}
+                                  {isSettlementBlocked ? ' (Provider unavailable)' : ''}
+                                </DropdownMenuItem>
+                              );
+                            })}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       )}

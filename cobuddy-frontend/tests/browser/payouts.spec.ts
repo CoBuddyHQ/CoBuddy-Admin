@@ -107,13 +107,8 @@ test('payout holds, payment references and pagination work without implying a ba
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Actions for PAY-TEST' }).click();
-  await page.getByRole('menuitem', { name: 'Record payment' }).click();
-  await expect(page.getByRole('button', { name: 'Confirm', exact: true })).toBeDisabled();
-  await page.getByLabel('Bank transaction reference (UTR)').fill('UTR-123');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(writes.at(-1)).toEqual({ action: 'mark-paid', body: { utrNumber: 'UTR-123' } });
-  await expect(page.getByRole('button', { name: 'Actions for PAY-TEST' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /Record payment/i })).toBeDisabled();
+  await expect(page.getByRole('note')).toContainText('Settlement Safeguard Active');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

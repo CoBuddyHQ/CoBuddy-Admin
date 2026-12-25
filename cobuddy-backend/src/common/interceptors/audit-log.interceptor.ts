@@ -13,7 +13,9 @@ export function redactAuditValue(value: unknown): any {
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => [
       key,
-      /password|secret|token|authorization|cookie|otp|api.?key|cvv|card.?number/i.test(key)
+      /password|secret|token|authorization|cookie|otp|api.?key|cvv|card.?number|account.?number|upi.?id|id.?document.?url|selfie.?url|aadhaar|pan.?number|phone|email/i.test(
+        key,
+      )
         ? '[REDACTED]'
         : redactAuditValue(child),
     ]),
@@ -38,6 +40,8 @@ export class AuditLogInterceptor implements NestInterceptor {
       StaffEmployee: this.prisma.staffEmployee,
       Customer: this.prisma.customer,
       Companion: this.prisma.companion,
+      VerificationCase: this.prisma.verificationCase,
+      ProfileChangeRequest: this.prisma.profileChangeRequest,
     };
     const client = map[meta.resourceType];
     if (!client) return null;

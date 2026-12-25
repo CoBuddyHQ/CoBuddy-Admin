@@ -1,7 +1,7 @@
 import { VerificationCase } from '../types';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft } from 'lucide-react';
-import { EvidenceViewer } from './EvidenceViewer';
+import { ApplicantReviewPanel } from './ApplicantReviewPanel';
 import { DecisionActions } from './DecisionActions';
 import { formatDate } from '@/lib/utils/formatDate';
 import { Badge } from '@/components/ui/badge';
@@ -55,15 +55,18 @@ export function CaseDetailPanel({ caseData, onClose }: Props) {
           </div>
         </div>
 
-        {/* Evidence Viewer */}
-        <EvidenceViewer
-          key={caseData.id + caseData.submittedAt}
-          idUrl={caseData.idDocumentUrl}
-          selfieUrl={caseData.selfieUrl}
-          faceScore={caseData.faceMatchScore}
-          liveness={caseData.livenessPass}
-          docValid={caseData.documentValid}
-        />
+        {/* Live RBAC-protected Review Evidence Bundle (signed 5-min proxy links + audit log) */}
+        {caseData.applicantId ? (
+          <ApplicantReviewPanel
+            key={`${caseData.applicantType}:${caseData.applicantId}:${caseData.submittedAt}`}
+            applicantType={caseData.applicantType}
+            applicantId={caseData.applicantId}
+          />
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Applicant reference missing on this verification case.
+          </p>
+        )}
 
         {/* Actions (only if pending) */}
         {caseData.status === 'PENDING_MANUAL_REVIEW' && (

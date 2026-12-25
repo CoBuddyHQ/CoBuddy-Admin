@@ -139,12 +139,12 @@ export const companionsApi = {
   },
   getEarningsBreakdown: async (id: string): Promise<EarningsBreakdown> => {
     const res = await axios.get(`/companions/${id}/earnings-breakdown`);
-    const d = res.data.data;
+    const d = res.data.data ?? {};
     return {
-      baseEarnings: Number(d.baseEarnings ?? 0),
+      baseEarnings: Number(d.totalEarnings ?? d.baseEarnings ?? 0),
       bonusEarnings: Number(d.bonusEarnings ?? 0),
-      platformFeeDeducted: Number(d.platformFeeDeducted ?? 0),
-      totalNet: Number(d.totalNet ?? 0),
+      platformFeeDeducted: Number(d.platformFees ?? d.platformFeeDeducted ?? 0),
+      totalNet: Number(d.netEarnings ?? d.totalNet ?? 0),
     };
   },
 };

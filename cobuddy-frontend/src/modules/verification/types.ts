@@ -10,8 +10,10 @@ export type VerificationStatus =
 export interface VerificationCase {
   id: string;
   caseRef?: string;
+  applicantId?: string;
   applicantName: string;
   applicantType: ApplicantType;
+  provider?: string | null;
   faceMatchScore: number | null;
   livenessPass: boolean | null;
   documentValid: boolean | null;

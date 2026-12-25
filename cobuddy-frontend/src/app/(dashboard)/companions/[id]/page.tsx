@@ -17,6 +17,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AlertTriangle, Loader2, ShieldCheck } from 'lucide-react';
+import { ApplicantReviewPanel } from '@/modules/verification/components/ApplicantReviewPanel';
 
 export default function CompanionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -105,11 +106,16 @@ export default function CompanionDetailPage({ params }: { params: Promise<{ id: 
       <Tabs defaultValue="profile" className="flex-1 flex flex-col min-h-0">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="profile">Profile &amp; Presence</TabsTrigger>
+          <TabsTrigger value="review-evidence">KYC, Photos &amp; Evidence</TabsTrigger>
           <TabsTrigger value="trust-score">Trust Score History</TabsTrigger>
           <TabsTrigger value="sessions">Session History</TabsTrigger>
           <TabsTrigger value="earnings">Earnings Breakdown</TabsTrigger>
           <TabsTrigger value="actions">Account Actions</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="review-evidence" className="flex-1 overflow-auto pt-4">
+          <ApplicantReviewPanel applicantType="COMPANION" applicantId={id} />
+        </TabsContent>
 
         <TabsContent value="profile" className="flex-1 overflow-auto pt-4 space-y-4">
           <Card>

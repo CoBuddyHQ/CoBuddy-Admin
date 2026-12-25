@@ -16,6 +16,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ShieldAlert } from 'lucide-react';
+import { ApplicantReviewPanel } from '@/modules/verification/components/ApplicantReviewPanel';
 import Link from 'next/link';
 import { useReports } from '@/modules/moderation/reports/hooks/useReports';
 import { PaginationControls } from '@/components/ui/pagination-controls';
@@ -70,13 +71,18 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         </div>
       )}
       <Tabs defaultValue="profile" className="flex-1 flex flex-col min-h-0">
-        <TabsList>
+        <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="profile">Profile</TabsTrigger>
+          <TabsTrigger value="review-evidence">KYC, Photos &amp; Evidence</TabsTrigger>
           <TabsTrigger value="bookings">Booking History</TabsTrigger>
           <TabsTrigger value="wallet">CoBuddy Credits & Ledger</TabsTrigger>
           <TabsTrigger value="reports">Reports Filed</TabsTrigger>
           <TabsTrigger value="actions">Account Actions</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="review-evidence" className="flex-1 overflow-auto pt-4">
+          <ApplicantReviewPanel applicantType="CUSTOMER" applicantId={id} />
+        </TabsContent>
 
         <TabsContent value="profile" className="flex-1 overflow-auto pt-4">
           <Card>

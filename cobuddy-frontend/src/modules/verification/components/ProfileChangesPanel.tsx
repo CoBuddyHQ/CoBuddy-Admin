@@ -67,11 +67,22 @@ export function ProfileChangesPanel({ canDecide }: { canDecide: boolean }) {
     onSuccess: (res) => {
       setErrorMsg(null);
       setFeedback(res.message || 'Decision recorded.');
-      void queryClient.invalidateQueries({ queryKey: ['verification', 'profile-changes'] });
+      void queryClient.invalidateQueries({ queryKey: ['verification'] });
+      void queryClient.invalidateQueries({ queryKey: ['companions'] });
+      void queryClient.invalidateQueries({ queryKey: ['customers'] });
     },
     onError: (err: any) => {
       setFeedback(null);
-      setErrorMsg(err?.response?.data?.message || err?.message || 'Unable to submit decision.');
+      const status = err?.response?.status;
+      if (status === 409) {
+        void queryClient.invalidateQueries({ queryKey: ['verification', 'profile-changes'] });
+      }
+      const msg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Unable to submit decision.';
+      setErrorMsg(Array.isArray(msg) ? msg.join(', ') : String(msg));
     },
   });
 
@@ -197,23 +208,84 @@ export function ProfileChangesPanel({ canDecide }: { canDecide: boolean }) {
                     const prevVal = item.previousSnapshot?.[field];
                     const nextVal = item.requestedFields?.[field];
                     const isPhoto = field === 'photoUrl';
+                    const prevUrl = typeof prevVal === 'string' ? prevVal.trim() : '';
+                    const nextUrl = typeof nextVal === 'string' ? nextVal.trim() : '';
                     return (
-                      <div key={field} className="rounded-md border p-3 text-sm space-y-1">
-                        <div className="font-medium capitalize">{field}</div>
-                        <div className="text-xs text-muted-foreground">
-                          Current approved:{' '}
-                          {isPhoto ? (prevVal ? 'Saved photo' : 'None') : String(prevVal ?? '—')}
+                      <div key={field} className="rounded-md border p-3 text-sm space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium capitalize">{field}</span>
+                          <Badge variant="outline" className="text-[10px]">
+                            Changed
+                          </Badge>
                         </div>
-                        <div className="text-xs font-medium">
-                          Requested:{' '}
-                          {isPhoto
-                            ? 'New photo submitted for manual review'
-                            : String(nextVal ?? '—')}
-                        </div>
+                        {isPhoto ? (
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1">
+                              <div className="text-[11px] text-muted-foreground">
+                                Current approved
+                              </div>
+                              {/^https?:\/\/|^\//i.test(prevUrl) ? (
+                                <a href={prevUrl} target="_blank" rel="noopener noreferrer">
+                                  <img
+                                    src={prevUrl}
+                                    alt="Current approved profile"
+                                    referrerPolicy="no-referrer"
+                                    className="h-28 w-full rounded border object-cover bg-muted"
+                                  />
+                                </a>
+                              ) : (
+                                <div className="flex h-28 items-center justify-center rounded border bg-muted text-xs text-muted-foreground">
+                                  None
+                                </div>
+                              )}
+                            </div>
+                            <div className="space-y-1">
+                              <div className="text-[11px] font-medium">Requested photo</div>
+                              {/^https?:\/\/|^\//i.test(nextUrl) ? (
+                                <a href={nextUrl} target="_blank" rel="noopener noreferrer">
+                                  <img
+                                    src={nextUrl}
+                                    alt="Requested profile"
+                                    referrerPolicy="no-referrer"
+                                    className="h-28 w-full rounded border border-amber-500/50 object-cover bg-muted"
+                                  />
+                                </a>
+                              ) : (
+                                <div className="flex h-28 items-center justify-center rounded border bg-muted text-xs text-muted-foreground">
+                                  Unavailable
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="text-xs text-muted-foreground">
+                              Current approved: {String(prevVal ?? '—')}
+                            </div>
+                            <div className="text-xs font-medium text-foreground">
+                              Requested: {String(nextVal ?? '—')}
+                            </div>
+                          </>
+                        )}
                       </div>
                     );
                   })}
                 </div>
+
+                {Array.isArray(item.auditLog) && item.auditLog.length > 0 ? (
+                  <div className="rounded-md bg-muted/40 p-2.5 space-y-1">
+                    <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+                      Review History
+                    </div>
+                    {item.auditLog.slice(-4).map((ev, idx) => (
+                      <div key={idx} className="text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">{ev.action}</span> ·{' '}
+                        {ev.actor} · {new Date(ev.timestamp).toLocaleString()}
+                        {ev.notes ? ` — ${ev.notes}` : ''}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
 
                 {item.reviewNotes ? (
                   <p className="text-xs text-muted-foreground">

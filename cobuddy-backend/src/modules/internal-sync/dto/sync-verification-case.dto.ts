@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsIn } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsIn, IsBoolean } from 'class-validator';
 
 export class SyncVerificationCaseDto {
   @IsString()
@@ -35,12 +35,40 @@ export class SyncVerificationCaseDto {
   idDocumentUrl?: string;
 
   @IsString()
+  @IsOptional()
+  backDocUrl?: string;
+
+  @IsString()
   @IsNotEmpty()
   selfieUrl?: string;
 
   @IsString()
   @IsOptional()
+  livenessUrl?: string;
+
+  @IsString()
+  @IsOptional()
   backgroundDeclarationUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  legalName?: string;
+
+  @IsString()
+  @IsOptional()
+  maskedDocNumber?: string;
+
+  @IsString()
+  @IsOptional()
+  provider?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  isSandbox?: boolean;
+
+  @IsString()
+  @IsOptional()
+  verificationReference?: string;
 
   @IsString()
   @IsOptional()

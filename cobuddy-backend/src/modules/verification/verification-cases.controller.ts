@@ -17,7 +17,41 @@ export class VerificationCasesController {
     return this.service.listCases(dto, user);
   }
 
+  @Get('applicants/:applicantType/:applicantId/evidence-bundle')
+  @Roles(StaffRole.SUPER_ADMIN, StaffRole.MODERATOR)
+  @AuditLog({
+    action: 'VIEW_APPLICANT_REVIEW_EVIDENCE',
+    module: 'verification',
+    resourceType: 'VerificationEvidence',
+    resourceIdParam: 'applicantId',
+  })
+  getApplicantEvidence(
+    @Param('applicantType') applicantType: string,
+    @Param('applicantId') applicantId: string,
+    @CurrentUser() user: AuthStaffPayload,
+  ) {
+    return this.service.getApplicantEvidenceBundle(applicantType, applicantId, user);
+  }
+
+  @Get(':id/evidence-bundle')
+  @Roles(StaffRole.SUPER_ADMIN, StaffRole.MODERATOR)
+  @AuditLog({
+    action: 'VIEW_CASE_REVIEW_EVIDENCE',
+    module: 'verification',
+    resourceType: 'VerificationCase',
+    resourceIdParam: 'id',
+  })
+  getEvidenceBundle(@Param('id') id: string, @CurrentUser() user: AuthStaffPayload) {
+    return this.service.getCaseEvidenceBundle(id, user);
+  }
+
   @Get(':id')
+  @AuditLog({
+    action: 'VIEW_VERIFICATION_CASE',
+    module: 'verification',
+    resourceType: 'VerificationCase',
+    resourceIdParam: 'id',
+  })
   get(@Param('id') id: string, @CurrentUser() user: AuthStaffPayload) {
     return this.service.getCase(id, user);
   }

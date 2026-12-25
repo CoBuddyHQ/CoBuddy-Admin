@@ -68,6 +68,8 @@ describe('Verification manual decision integrity', () => {
       applicantId: 'applicant-1',
       applicantType,
       status,
+      idDocumentUrl: '/api/v1/kyc/files/documents/front.jpg',
+      selfieUrl: '/api/v1/kyc/files/selfies/selfie.jpg',
       reviewNotes: null,
     };
     const tx = {
@@ -181,8 +183,10 @@ describe('Verification manual decision integrity', () => {
       user,
     );
     const calls = outbound.mock.calls.length;
+    const sentBody = outbound.mock.calls[0]?.[1]?.body;
     outbound.mockRestore();
-    expect(calls).toBe(0);
+    expect(calls).toBe(1);
+    expect(String(sentBody || '')).toContain('resubmit_required');
     expect(result.meta.downstreamSynced).toBe(false);
     expect(tx.verificationCase.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -827,6 +827,10 @@ export class InternalSyncService {
       }
     }
 
+    const rawProvider = String(dto.provider || '').trim() || 'MANUAL_UPLOAD';
+    const sandboxTag = dto.isSandbox
+      ? `[SANDBOX] Provider: ${rawProvider} — test evidence cannot be approved as live verified.`
+      : `Provider: ${rawProvider}`;
     const evidence = {
       documentType: dto.documentType,
       idDocumentUrl: dto.idDocumentUrl?.trim() || '',
@@ -845,12 +849,15 @@ export class InternalSyncService {
     const data = {
       ...evidence,
       status: VerificationStatus.PENDING_MANUAL_REVIEW,
+      reviewNotes: dto.isSandbox ? sandboxTag : null,
       submittedAt: new Date(),
       auditTrail: {
         create: {
           action: 'SUBMITTED',
           actor: 'MOBILE_APP',
-          notes: 'Documents submitted via mobile onboarding',
+          notes: dto.isSandbox
+            ? sandboxTag
+            : `Documents submitted via mobile onboarding (${sandboxTag})`,
         },
       },
     };
@@ -859,7 +866,6 @@ export class InternalSyncService {
           where: { id: prior.id, status: prior.status, submittedAt: prior.submittedAt },
           data: {
             ...data,
-            reviewNotes: null,
             reviewedByStaffId: null,
             decidedAt: null,
             autoRunAt: null,

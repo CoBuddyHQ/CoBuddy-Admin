@@ -1712,7 +1712,8 @@ export class InternalSyncService {
       typeof dto.isAvailable === 'boolean' ||
       dto.presenceReason !== undefined ||
       dto.lastActiveAt !== undefined;
-    const incomingPresenceAt = parseValidTimestamp(dto.lastActiveAt) ?? (hasPresenceFields ? new Date() : null);
+    const incomingPresenceAt =
+      parseValidTimestamp(dto.lastActiveAt) ?? (hasPresenceFields ? new Date() : null);
 
     if (existing) {
       const profileUpdate: Record<string, any> = {
@@ -1727,7 +1728,9 @@ export class InternalSyncService {
         const presenceData: Record<string, any> = {
           ...(typeof dto.isOnline === 'boolean' ? { isOnline: dto.isOnline } : {}),
           ...(typeof dto.isAvailable === 'boolean' ? { isAvailable: dto.isAvailable } : {}),
-          ...(dto.presenceReason !== undefined ? { presenceReason: dto.presenceReason ?? null } : {}),
+          ...(dto.presenceReason !== undefined
+            ? { presenceReason: dto.presenceReason ?? null }
+            : {}),
           lastActiveAt: incomingPresenceAt,
           presenceUpdatedAt: incomingPresenceAt,
         };
@@ -1735,10 +1738,7 @@ export class InternalSyncService {
           const res = await (this.prisma.companion as any).updateMany({
             where: {
               id: existing.id,
-              OR: [
-                { presenceUpdatedAt: null },
-                { presenceUpdatedAt: { lte: incomingPresenceAt } },
-              ],
+              OR: [{ presenceUpdatedAt: null }, { presenceUpdatedAt: { lte: incomingPresenceAt } }],
             },
             data: { ...profileUpdate, ...presenceData },
           });
@@ -1806,7 +1806,9 @@ export class InternalSyncService {
         ...(typeof dto.isOnline === 'boolean' ? { isOnline: dto.isOnline } : {}),
         ...(typeof dto.isAvailable === 'boolean' ? { isAvailable: dto.isAvailable } : {}),
         ...(dto.presenceReason !== undefined ? { presenceReason: dto.presenceReason ?? null } : {}),
-        ...(incomingPresenceAt ? { lastActiveAt: incomingPresenceAt, presenceUpdatedAt: incomingPresenceAt } : {}),
+        ...(incomingPresenceAt
+          ? { lastActiveAt: incomingPresenceAt, presenceUpdatedAt: incomingPresenceAt }
+          : {}),
       } as any,
     });
     return {

@@ -45,6 +45,17 @@ export interface SystemConfig {
   companionServiceAreaLimits: { min: number; max: number };
   booking: {
     overlappingSessionConflictDetection: boolean;
+    advanceWindowDays?: number;
+    bookNowMaxHoursAway?: number;
+    bookNowAcceptMinutes?: number;
+    sameDayAcceptMinutes?: number;
+    advanceAcceptMinutes?: number;
+    bookNowPayHoldMinutes?: number;
+    sameDayPayHoldMinutes?: number;
+    advancePayHoldMinutes?: number;
+    travelPrepMinutes?: number;
+    betweenSessionGapMinutes?: number;
+    minAcceptWindowMinutes?: number;
   };
   wallet: {
     maxWalletBalance: number;

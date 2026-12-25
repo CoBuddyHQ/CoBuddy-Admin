@@ -65,12 +65,12 @@ function PresenceBadge({
   const config: Record<EffectivePresence, { label: string; className: string; icon: typeof Wifi }> =
     {
       AVAILABLE: {
-        label: 'Online · Available',
+        label: 'Online · Book Now + Scheduled',
         className: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
         icon: Wifi,
       },
       ONLINE_UNAVAILABLE: {
-        label: 'Online · Busy',
+        label: 'Online · Scheduled Only',
         className: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
         icon: Clock,
       },
@@ -80,7 +80,7 @@ function PresenceBadge({
         icon: AlertTriangle,
       },
       OFFLINE: {
-        label: 'Offline',
+        label: 'Offline · Scheduled Only',
         className: 'border-border bg-muted text-muted-foreground',
         icon: WifiOff,
       },
@@ -149,10 +149,15 @@ export default function CompanionsPage() {
         title="Companion Directory"
         description="Server-filtered directory separating Account Status, KYC Verification, and 30-minute Live Presence."
         action={
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link href="/operations/live-map">
+              <Button variant="outline" size="sm">Live Map</Button>
+            </Link>
+            <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+              <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
         }
       />
 
@@ -292,7 +297,7 @@ export default function CompanionsPage() {
                   <TableRow>
                     <TableHead className="min-w-[170px]">Companion</TableHead>
                     <TableHead className="min-w-[150px]">Contact / City</TableHead>
-                    <TableHead className="min-w-[140px]">Live Presence</TableHead>
+                    <TableHead className="min-w-[190px]">Presence & Booking Area</TableHead>
                     <TableHead className="min-w-[100px]">Account</TableHead>
                     <TableHead className="min-w-[100px]">KYC</TableHead>
                     <TableHead className="min-w-[120px]">Trust Score</TableHead>
@@ -332,6 +337,11 @@ export default function CompanionsPage() {
                           presence={companion.effectivePresence}
                           lastSeenAt={companion.lastSeenAt}
                         />
+                        {companion.cityName ? (
+                          <div className="text-[11px] text-muted-foreground mt-1">
+                            Taking bookings in: <span className="font-medium text-foreground">{companion.cityName}</span>
+                          </div>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <Badge

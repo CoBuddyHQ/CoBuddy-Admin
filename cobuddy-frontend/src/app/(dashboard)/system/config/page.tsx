@@ -43,6 +43,17 @@ export default function SystemConfigPage() {
     companionServiceAreaLimits: { min: 1, max: 8 },
     booking: {
       overlappingSessionConflictDetection: true,
+      advanceWindowDays: 7,
+      bookNowMaxHoursAway: 2,
+      bookNowAcceptMinutes: 15,
+      sameDayAcceptMinutes: 120,
+      advanceAcceptMinutes: 720,
+      bookNowPayHoldMinutes: 10,
+      sameDayPayHoldMinutes: 15,
+      advancePayHoldMinutes: 30,
+      travelPrepMinutes: 30,
+      betweenSessionGapMinutes: 30,
+      minAcceptWindowMinutes: 5,
     },
     wallet: {
       maxWalletBalance: 50000,
@@ -415,43 +426,180 @@ export default function SystemConfigPage() {
           ),
         },
         {
-          title: 'Booking & Wallet Limits',
-          description: 'Manage overlapping conflicts and maximum wallet limits.',
+          title: 'Booking Modes, Timers & Wallet Limits',
+          description: 'Control Book Now / Schedule Later horizon, response timers, dynamic cutoff, 30-min total gap, and wallet limits.',
           children: (
-            <div className="grid grid-cols-2 gap-4 max-w-xl">
-              <div className="space-y-2 flex flex-col justify-center">
-                <label className="text-sm font-medium mb-2">Overlapping Session Detection</label>
-                <div className="flex items-center gap-2">
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl">
+                <div className="space-y-2 flex flex-col justify-center">
+                  <label className="text-sm font-medium mb-1">Overlapping Session Detection</label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="checkbox"
+                      className="w-4 h-4"
+                      checked={formData.booking?.overlappingSessionConflictDetection}
+                      onChange={(e) =>
+                        setFormData((p) => ({
+                          ...p,
+                          booking: {
+                            ...p.booking,
+                            overlappingSessionConflictDetection: e.target.checked,
+                          },
+                        }))
+                      }
+                    />
+                    <span className="text-sm">Enabled</span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Advance Window (Days)</label>
                   <Input
-                    type="checkbox"
-                    className="w-4 h-4"
-                    checked={formData.booking?.overlappingSessionConflictDetection}
+                    type="number"
+                    min="1"
+                    max="30"
+                    value={formData.booking?.advanceWindowDays ?? 7}
                     onChange={(e) =>
                       setFormData((p) => ({
                         ...p,
-                        booking: {
-                          ...p.booking,
-                          overlappingSessionConflictDetection: e.target.checked,
-                        },
+                        booking: { ...p.booking, advanceWindowDays: Number(e.target.value) },
                       }))
                     }
                   />
-                  <span className="text-sm">Enabled</span>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Max Wallet Balance (₹)</label>
-                <Input
-                  type="number"
-                  min="0"
-                  value={formData.wallet?.maxWalletBalance || 50000}
-                  onChange={(e) =>
-                    setFormData((p) => ({
-                      ...p,
-                      wallet: { ...p.wallet, maxWalletBalance: Number(e.target.value) },
-                    }))
-                  }
-                />
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Total Gap Between Sessions (Min)</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="180"
+                    value={formData.booking?.betweenSessionGapMinutes ?? 30}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        booking: { ...p.booking, betweenSessionGapMinutes: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Book Now Accept Timer (Min)</label>
+                  <Input
+                    type="number"
+                    min="5"
+                    max="60"
+                    value={formData.booking?.bookNowAcceptMinutes ?? 15}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        booking: { ...p.booking, bookNowAcceptMinutes: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Same-Day Accept Timer (Min)</label>
+                  <Input
+                    type="number"
+                    min="10"
+                    max="360"
+                    value={formData.booking?.sameDayAcceptMinutes ?? 120}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        booking: { ...p.booking, sameDayAcceptMinutes: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Advance 1–7d Accept Timer (Min)</label>
+                  <Input
+                    type="number"
+                    min="30"
+                    max="1440"
+                    value={formData.booking?.advanceAcceptMinutes ?? 720}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        booking: { ...p.booking, advanceAcceptMinutes: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Book Now Pay Hold (Min)</label>
+                  <Input
+                    type="number"
+                    min="5"
+                    max="30"
+                    value={formData.booking?.bookNowPayHoldMinutes ?? 10}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        booking: { ...p.booking, bookNowPayHoldMinutes: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Same-Day Pay Hold (Min)</label>
+                  <Input
+                    type="number"
+                    min="5"
+                    max="60"
+                    value={formData.booking?.sameDayPayHoldMinutes ?? 15}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        booking: { ...p.booking, sameDayPayHoldMinutes: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Advance Pay Hold (Min)</label>
+                  <Input
+                    type="number"
+                    min="10"
+                    max="120"
+                    value={formData.booking?.advancePayHoldMinutes ?? 30}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        booking: { ...p.booking, advancePayHoldMinutes: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Travel Prep Cutoff (Min)</label>
+                  <Input
+                    type="number"
+                    min="10"
+                    max="120"
+                    value={formData.booking?.travelPrepMinutes ?? 30}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        booking: { ...p.booking, travelPrepMinutes: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Max Wallet Balance (₹)</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={formData.wallet?.maxWalletBalance || 50000}
+                    onChange={(e) =>
+                      setFormData((p) => ({
+                        ...p,
+                        wallet: { ...p.wallet, maxWalletBalance: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </div>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Non-KYC Wallet Limit (₹)</label>

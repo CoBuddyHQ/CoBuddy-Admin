@@ -427,7 +427,8 @@ export default function SystemConfigPage() {
         },
         {
           title: 'Booking Modes, Timers & Wallet Limits',
-          description: 'Control Book Now / Schedule Later horizon, response timers, dynamic cutoff, 30-min total gap, and wallet limits.',
+          description:
+            'Control Book Now / Schedule Later horizon, response timers, dynamic cutoff, 30-min total gap, and wallet limits.',
           children: (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl">

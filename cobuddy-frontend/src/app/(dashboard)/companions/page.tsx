@@ -151,9 +151,16 @@ export default function CompanionsPage() {
         action={
           <div className="flex items-center gap-2">
             <Link href="/operations/live-map">
-              <Button variant="outline" size="sm">Live Map</Button>
+              <Button variant="outline" size="sm">
+                Live Map
+              </Button>
             </Link>
-            <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+            >
               <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
@@ -339,7 +346,10 @@ export default function CompanionsPage() {
                         />
                         {companion.cityName ? (
                           <div className="text-[11px] text-muted-foreground mt-1">
-                            Taking bookings in: <span className="font-medium text-foreground">{companion.cityName}</span>
+                            Taking bookings in:{' '}
+                            <span className="font-medium text-foreground">
+                              {companion.cityName}
+                            </span>
                           </div>
                         ) : null}
                       </TableCell>

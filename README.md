@@ -433,3 +433,12 @@ cd ../cobuddy-frontend && npm test
 
 * **Paired Releases**: [Customer v1.0.58](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.58) (run `51738982281`, ARM64 `56.41 MB` / x86_64 `61.83 MB` / Universal `162.31 MB`) · [Companion v1.0.120](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.120) (run `51738993969`, ARM64 `58.02 MB` / x86_64 `63.29 MB` / Universal `165.65 MB`).
 * **Backend Sync**: Customer BE `5d6648a` (cancel CAS) + Batch 14 durable 5-min refund/delayed-capture reconciliation cron; Companion BE `82d574f` (private DB selfie read + typed draft/emergency DTOs).
+
+
+---
+
+## 24. December 25, 2026 (Batch 15) — Companion Presence Persistence & v1.0.59 / v1.0.121
+
+* **Deployed & Verified**: `a31bed1` / `49d767e` (deploy `51742546920` **success**, full `Verify` `51743100860` **success** incl. `prisma:migrate-deploy`, `test:unit`, `test:api`, `test:live`, both Playwright suites, and `npm audit --omit=dev`).
+* **Changes**: Added `isOnline`, `isAvailable`, `presenceReason`, `presenceUpdatedAt` to `Companion` model + additive migration `20261225121500_add_companion_presence_fields`; fixed `id: companionId` on mirror creation; ordered idempotent `updateMany` presence guard rejecting stale out-of-order updates.
+* **Paired Releases**: [Customer v1.0.59](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.59) · [Companion v1.0.121](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.121).

@@ -1,4 +1,4 @@
-﻿# CoBuddy Admin Operations Platform — Next.js & NestJS Monorepo
+# CoBuddy Admin Operations Platform — Next.js & NestJS Monorepo
 
 [![Next.js](https://img.shields.io/badge/Next.js-14.2-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![NestJS Version](https://img.shields.io/badge/NestJS-11.0.0-E0234E?style=flat-square&logo=nestjs)](https://nestjs.com/)
@@ -399,7 +399,13 @@ cd ../cobuddy-frontend && npm test
 
 ---
 
-## 20. December 24, 2026 (Released) — Customer Credits Controls & Refund Audit Accuracy
+## 20. December 25, 2026 (Batch 7) — Cross-Repo Sync (v1.0.54 / v1.0.115)
+
+* **Docs Only**: Synced Admin docs with [Customer v1.0.54](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.54) (`23cd387`, run `51656994577` **success**, ARM64 `56.39 MB` / x86_64 `61.82 MB` / Universal `162.29 MB`) · [Companion v1.0.115](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.115) (`e93c997`, run `51660167360` **success**, ARM64 `58.00 MB` / x86_64 `63.27 MB` / Universal `165.63 MB`) · Azure deploys `51656971307` (Customer BE `ceb1673`) and `51656980860` (Companion BE `bdff811`). Admin Backend stays on `7b364bd` (deploy `51645844493`).
+
+---
+
+## 21. December 24, 2026 (Released) — Customer Credits Controls & Refund Audit Accuracy
 
 * **Admin Backend (`cobuddy-backend/src/modules/customers/customers.service.ts`)**: Disabled arbitrary manual wallet edits (`POST /api/customers/:id/adjust-wallet`) unconditionally with `403 Forbidden`, preserving `@AuditLog` on the controller so attempted calls stay audited.
 * **Admin Frontend (`refunds/hooks/useRefunds.ts`, `refunds/api.ts`, `refunds/types.ts`, `financial/refunds/page.tsx`, `customers/types.ts`, `customers/api.ts`, `customers/[id]/page.tsx`)**: Fixed shared fake refund toast (distinct messages for `APPROVE`, `REJECT`, `PROCESS` + `onError` toast surfacing real server `503` failures); updated customer wallet tab to **CoBuddy Credits (Booking-Only)** noting withdrawals & manual balance edits are disabled and added **Category / Reference / Balance After / Audit Note** columns; added **Destination / Audit** column (`Original Payment Method` vs `CoBuddy Credits`, `gatewayRefundId`) on `/financial/refunds`.

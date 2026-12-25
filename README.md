@@ -425,3 +425,11 @@ cd ../cobuddy-frontend && npm test
 * **Deployed**: Admin `8ef4522` (`51734161851` deploy + `51734161808` Verify **success**). Both `cobuddy-backend` and `cobuddy-frontend` report `0` vulnerabilities under `npm audit --omit=dev`.
 * **Changes**: `internal-sync.service.ts:syncCompanion` accepts `id || companionId` and acknowledges optional presence payloads without HTTP `400`; upgraded `resend`, `axios`, and `es-toolkit`.
 * **Paired Releases**: [Customer v1.0.57](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.57) (run `51734181268`, ARM64 `56.39 MB` / x86_64 `61.82 MB` / Universal `162.29 MB`) · [Companion v1.0.119](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.119) (run `51734191096`, ARM64 `58.02 MB` / x86_64 `63.29 MB` / Universal `165.65 MB`) · Azure deploys `51734873387` (Customer BE `4fa559b`) and `51736797018` (Companion BE `82d574f`).
+
+
+---
+
+## 23. December 25, 2026 (Batches 13–14) — Cross-Repo Sync (v1.0.58 / v1.0.120)
+
+* **Paired Releases**: [Customer v1.0.58](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.58) (run `51738982281`, ARM64 `56.41 MB` / x86_64 `61.83 MB` / Universal `162.31 MB`) · [Companion v1.0.120](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.120) (run `51738993969`, ARM64 `58.02 MB` / x86_64 `63.29 MB` / Universal `165.65 MB`).
+* **Backend Sync**: Customer BE `5d6648a` (cancel CAS) + Batch 14 durable 5-min refund/delayed-capture reconciliation cron; Companion BE `82d574f` (private DB selfie read + typed draft/emergency DTOs).

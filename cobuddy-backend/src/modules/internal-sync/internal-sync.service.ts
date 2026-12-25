@@ -1707,21 +1707,73 @@ export class InternalSyncService {
     const existing = await this.prisma.companion.findUnique({ where: { id: companionId } });
     const city = await this.resolveActiveCity(undefined, dto.city, false);
 
+    const hasPresenceFields =
+      typeof dto.isOnline === 'boolean' ||
+      typeof dto.isAvailable === 'boolean' ||
+      dto.presenceReason !== undefined ||
+      dto.lastActiveAt !== undefined;
+    const incomingPresenceAt = parseValidTimestamp(dto.lastActiveAt) ?? (hasPresenceFields ? new Date() : null);
+
     if (existing) {
-      const updated = await this.prisma.companion.update({
-        where: { id: existing.id },
-        data: {
-          ...(dto.name?.trim() ? { name: dto.name.trim() } : {}),
-          ...(dto.phone?.trim() ? { phone: dto.phone.trim() } : {}),
-          ...(city ? { cityId: city.id } : {}),
-        },
-      });
+      const profileUpdate: Record<string, any> = {
+        ...(dto.name?.trim() ? { name: dto.name.trim() } : {}),
+        ...(dto.phone?.trim() ? { phone: dto.phone.trim() } : {}),
+        ...(city ? { cityId: city.id } : {}),
+      };
+
+      let presenceSynced = false;
+      let ignoredStale = false;
+      if (hasPresenceFields && incomingPresenceAt) {
+        const presenceData: Record<string, any> = {
+          ...(typeof dto.isOnline === 'boolean' ? { isOnline: dto.isOnline } : {}),
+          ...(typeof dto.isAvailable === 'boolean' ? { isAvailable: dto.isAvailable } : {}),
+          ...(dto.presenceReason !== undefined ? { presenceReason: dto.presenceReason ?? null } : {}),
+          lastActiveAt: incomingPresenceAt,
+          presenceUpdatedAt: incomingPresenceAt,
+        };
+        if (typeof (this.prisma.companion as any).updateMany === 'function') {
+          const res = await (this.prisma.companion as any).updateMany({
+            where: {
+              id: existing.id,
+              OR: [
+                { presenceUpdatedAt: null },
+                { presenceUpdatedAt: { lte: incomingPresenceAt } },
+              ],
+            },
+            data: { ...profileUpdate, ...presenceData },
+          });
+          presenceSynced = Number(res?.count || 0) > 0;
+          ignoredStale = !presenceSynced;
+          if (ignoredStale && Object.keys(profileUpdate).length > 0) {
+            await this.prisma.companion.update({
+              where: { id: existing.id },
+              data: profileUpdate,
+            });
+          }
+        } else {
+          await this.prisma.companion.update({
+            where: { id: existing.id },
+            data: { ...profileUpdate, ...presenceData },
+          });
+          presenceSynced = true;
+        }
+      } else if (Object.keys(profileUpdate).length > 0) {
+        await this.prisma.companion.update({
+          where: { id: existing.id },
+          data: profileUpdate,
+        });
+      }
+
+      const fresh = await this.prisma.companion.findUnique({ where: { id: existing.id } });
       return {
         success: true,
-        companionId: updated.id,
-        presenceSynced: typeof dto.isOnline === 'boolean',
-        isOnline: typeof dto.isOnline === 'boolean' ? dto.isOnline : undefined,
-        presenceReason: dto.presenceReason ?? null,
+        companionId: existing.id,
+        presenceSynced,
+        ignoredStale,
+        isOnline: (fresh as any)?.isOnline ?? false,
+        isAvailable: (fresh as any)?.isAvailable ?? false,
+        lastActiveAt: (fresh as any)?.lastActiveAt?.toISOString?.() ?? null,
+        presenceReason: (fresh as any)?.presenceReason ?? null,
       };
     }
 
@@ -1730,6 +1782,7 @@ export class InternalSyncService {
         success: true,
         companionId,
         skippedMirror: true,
+        presenceSynced: false,
         reason: 'Mirror record not yet created; presence event acknowledged.',
       };
     }
@@ -1742,7 +1795,7 @@ export class InternalSyncService {
     await this.assertUniqueMirrorPhone('companion', companionPhone, companionId, 'syncCompanion');
     const created = await this.prisma.companion.create({
       data: {
-        id: dto.id,
+        id: companionId,
         name: dto.name?.trim() || 'Companion',
         phone: companionPhone,
         passwordHash: S2S_MANAGED_NO_LOGIN_HASH,
@@ -1750,9 +1803,21 @@ export class InternalSyncService {
         status: 'ACTIVE',
         verificationStatus: UserVerificationStatus.PENDING,
         cityId: fallbackCity.id,
-      },
+        ...(typeof dto.isOnline === 'boolean' ? { isOnline: dto.isOnline } : {}),
+        ...(typeof dto.isAvailable === 'boolean' ? { isAvailable: dto.isAvailable } : {}),
+        ...(dto.presenceReason !== undefined ? { presenceReason: dto.presenceReason ?? null } : {}),
+        ...(incomingPresenceAt ? { lastActiveAt: incomingPresenceAt, presenceUpdatedAt: incomingPresenceAt } : {}),
+      } as any,
     });
-    return { success: true, companionId: created.id };
+    return {
+      success: true,
+      companionId: created.id,
+      presenceSynced: hasPresenceFields,
+      isOnline: (created as any)?.isOnline ?? false,
+      isAvailable: (created as any)?.isAvailable ?? false,
+      lastActiveAt: (created as any)?.lastActiveAt?.toISOString?.() ?? null,
+      presenceReason: (created as any)?.presenceReason ?? null,
+    };
   }
 
   async syncLegalConsent(dto: SyncLegalConsentDto) {

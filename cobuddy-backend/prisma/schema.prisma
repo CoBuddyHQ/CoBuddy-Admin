@@ -653,6 +653,10 @@ model Companion {
   pricingPerHourBase      Decimal?               @db.Decimal(10, 2)
   bankAccounts            BankAccount[]
   payoutPreference        PayoutMethodType?
+  isOnline                Boolean                @default(false)
+  isAvailable             Boolean                @default(false)
+  presenceReason          String?
+  presenceUpdatedAt       DateTime?
   lastActiveAt            DateTime               @default(now())
   createdAt               DateTime               @default(now())
   updatedAt               DateTime               @updatedAt

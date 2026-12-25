@@ -416,3 +416,12 @@ cd ../cobuddy-frontend && npm test
 - **Root Cause Fixed (Released Dec 25, 2026)**: Removed direct unverified `extendSession` bypasses and immediate local timer increments on both mobile apps. Fixed Customer `sessionClock.ts` double-counting `extensionMinutes` when `endsAt` is present.
 - **Approval + Payment-Gated Flow**: Customer requests quote (`POST /sessions/:id/extensions/quote`) → creates `PENDING` extension (`POST /sessions/:id/extensions`, timer unchanged) → Companion receives real-time `session:extension_requested` modal/notification with **Accept / Decline** + expiry countdown → Customer pays via verified **Razorpay Checkout** (`EXT:<extId>`) or isolated **CoBuddy Credits** bucket → Only upon verified settlement does one authoritative server `endsAt` timestamp update and broadcast (`session:updated` + `serverTime`) to Customer, Companion, and Admin (`EXTENDED` with updated `endTime`, `durationMins`, and amounts).
 - **Clock-Skew Sync & Recovery**: Both apps compute remaining time from `endsAt` + `serverTime` offset, recover open requests on `AppState` resume/reconnect/polling, and auto-expire open requests when a session ends or cancels.
+
+
+---
+
+## 22. December 25, 2026 (Batches 8–12) — Presence Sync Compatibility, Zero Prod Audit Vulns & v1.0.57 / v1.0.119
+
+* **Deployed**: Admin `8ef4522` (`51734161851` deploy + `51734161808` Verify **success**). Both `cobuddy-backend` and `cobuddy-frontend` report `0` vulnerabilities under `npm audit --omit=dev`.
+* **Changes**: `internal-sync.service.ts:syncCompanion` accepts `id || companionId` and acknowledges optional presence payloads without HTTP `400`; upgraded `resend`, `axios`, and `es-toolkit`.
+* **Paired Releases**: [Customer v1.0.57](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.57) (run `51734181268`, ARM64 `56.39 MB` / x86_64 `61.82 MB` / Universal `162.29 MB`) · [Companion v1.0.119](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.119) (run `51734191096`, ARM64 `58.02 MB` / x86_64 `63.29 MB` / Universal `165.65 MB`) · Azure deploys `51734873387` (Customer BE `4fa559b`) and `51736797018` (Companion BE `82d574f`).

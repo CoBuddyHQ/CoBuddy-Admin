@@ -95,14 +95,13 @@ test('SOS map keeps escalations visible and links only valid reported coordinate
   await expect(page.getByText('Location unavailable for 1 alert(s).')).toBeVisible();
   await page.getByRole('button', { name: 'Locate Customer one', exact: true }).click();
   await expect(page.getByText('Reported location: 18.520400, 73.856700')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Directions', exact: true })).toHaveAttribute(
-    'href',
-    'https://www.google.com/maps/dir/?api=1&destination=18.5204%2C73.8567',
-  );
-  await expect(page.getByRole('link', { name: 'Google Maps', exact: true })).toHaveAttribute(
-    'target',
-    '_blank',
-  );
+  const selectedPanel = page.getByLabel('Selected alert location');
+  await expect(
+    selectedPanel.getByRole('link', { name: 'Directions', exact: true }),
+  ).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=18.5204%2C73.8567');
+  await expect(
+    selectedPanel.getByRole('link', { name: 'Google Maps', exact: true }),
+  ).toHaveAttribute('target', '_blank');
   await expect(
     page.getByRole('region', { name: 'SOS alert locations on Google Maps (address-only view)' }),
   ).toBeVisible({

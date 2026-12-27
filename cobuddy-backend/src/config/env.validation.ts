@@ -65,6 +65,9 @@ export const envSchema = z
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
     FRONTEND_URL: z.string().url().default('http://localhost:3000'),
     TRUST_PROXY: trustedProxies,
+    GOOGLE_MAPS_ENABLED: z.enum(['true', 'false']).optional(),
+    GOOGLE_MAPS_MODE: z.enum(['disabled', 'demo', 'production']).optional(),
+    GOOGLE_MAPS_SERVER_API_KEY: z.string().optional(),
   })
   .superRefine((config, ctx) => {
     if (!['production', 'staging'].includes(config.NODE_ENV)) return;

@@ -29,6 +29,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { GoogleMapCanvas } from '@/components/maps/GoogleMapCanvas';
+import { isValidAdminCoord } from '@/components/maps/mapConfig';
 import { EmptyState } from '@/components/ui/empty-state';
 import { AppLanguage } from '@/modules/system/master-data/types';
 
@@ -226,6 +228,35 @@ export default function VenuesPage() {
                         value={formData.address}
                         onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                       />
+                      <div className="h-[190px] overflow-hidden rounded-md border bg-muted pt-0">
+                        <GoogleMapCanvas
+                          title="Venue pin preview"
+                          pins={
+                            isValidAdminCoord(Number(formData.latitude), Number(formData.longitude))
+                              ? [
+                                  {
+                                    id: 'venue-draft',
+                                    label: getLocalizedText(formData.names) || 'Selected venue',
+                                    sublabel: formData.address || 'Click map to adjust pin',
+                                    lat: Number(formData.latitude),
+                                    lng: Number(formData.longitude),
+                                    source: 'Venue coordinates',
+                                    tone: 'info',
+                                  },
+                                ]
+                              : []
+                          }
+                          addressSummary={formData.address || null}
+                          emptyMessage="Enter valid coordinates or click the Google Map when enabled."
+                          onMapClick={(lat, lng) =>
+                            setFormData({
+                              ...formData,
+                              latitude: lat.toFixed(6),
+                              longitude: lng.toFixed(6),
+                            })
+                          }
+                        />
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">

@@ -61,6 +61,18 @@ export class SyncBookingDto {
   @IsOptional()
   venueCity?: string;
 
+  @IsNumber()
+  @IsOptional()
+  venueLat?: number;
+
+  @IsNumber()
+  @IsOptional()
+  venueLng?: number;
+
+  @IsString()
+  @IsOptional()
+  venuePlaceId?: string;
+
   @IsString()
   @IsOptional()
   startTime?: string;

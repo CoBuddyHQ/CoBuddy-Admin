@@ -21,6 +21,8 @@ import axios from '@/lib/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { GoogleMapCanvas } from '@/components/maps/GoogleMapCanvas';
+import { isValidAdminCoord } from '@/components/maps/mapConfig';
 
 export interface ReviewEvidenceBundle {
   applicantType: 'CUSTOMER' | 'COMPANION';
@@ -515,34 +517,58 @@ export function ApplicantReviewPanel({
             </Link>
           </CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-          <div>
-            <div className="text-xs text-muted-foreground">Declared City</div>
-            <div className="font-medium">{location?.declaredCity || '—'}</div>
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Source</div>
-            <div className="font-medium capitalize">
-              {String(location?.source || 'unavailable').replace(/_/g, ' ')}
+        <CardContent className="space-y-3 text-sm">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="text-xs text-muted-foreground">Declared City</div>
+              <div className="font-medium">{location?.declaredCity || '—'}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Source</div>
+              <div className="font-medium capitalize">
+                {String(location?.source || 'unavailable').replace(/_/g, ' ')}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Approximate Area</div>
+              <div className="font-mono text-xs mt-0.5">
+                {location?.latitude != null && location?.longitude != null
+                  ? `${location.latitude}, ${location.longitude} (~rounded)`
+                  : 'No GPS coordinates'}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Freshness</div>
+              <div className="text-xs mt-0.5">
+                {location?.updatedAt
+                  ? new Date(location.updatedAt).toLocaleString('en-IN')
+                  : 'Unavailable'}
+                {location?.isStale ? ' · Stale (>30m)' : ''}
+              </div>
             </div>
           </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Approximate Area</div>
-            <div className="font-mono text-xs mt-0.5">
-              {location?.latitude != null && location?.longitude != null
-                ? `${location.latitude}, ${location.longitude} (~rounded)`
-                : 'No GPS coordinates'}
+          {isValidAdminCoord(location?.latitude, location?.longitude) && (
+            <div className="h-[220px] overflow-hidden rounded-md border bg-muted">
+              <GoogleMapCanvas
+                title="Declared approximate service area"
+                pins={[
+                  {
+                    id: `${applicantType}-${applicantId}-area`,
+                    label: location?.declaredCity || 'Approximate area',
+                    sublabel: 'Rounded approximate area (exact home coordinates never shown)',
+                    lat: Number(location!.latitude),
+                    lng: Number(location!.longitude),
+                    source: String(location?.source || 'declared_area').replace(/_/g, ' '),
+                    updatedAt: location?.updatedAt ?? null,
+                    isStale: Boolean(location?.isStale),
+                    isApproximate: true,
+                    tone: location?.isStale ? 'warning' : 'info',
+                  },
+                ]}
+                emptyMessage="Approximate coordinates unavailable."
+              />
             </div>
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Freshness</div>
-            <div className="text-xs mt-0.5">
-              {location?.updatedAt
-                ? new Date(location.updatedAt).toLocaleString('en-IN')
-                : 'Unavailable'}
-              {location?.isStale ? ' · Stale (>30m)' : ''}
-            </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 

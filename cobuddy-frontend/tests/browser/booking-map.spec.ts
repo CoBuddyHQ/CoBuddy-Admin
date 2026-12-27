@@ -5,9 +5,6 @@ test('booking venues use reported coordinates and retain unlocated sessions', as
 }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('admin_token', 'booking-map-fixture'));
   await page.route('https://maps.googleapis.com/**', (route) => route.abort());
-  await page.route('https://www.openstreetmap.org/export/embed.html?*', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<p>Map fixture</p>' }),
-  );
   let fail = false;
   await page.route(
     (url) =>
@@ -51,7 +48,9 @@ test('booking venues use reported coordinates and retain unlocated sessions', as
     'href',
     'https://www.google.com/maps/dir/?api=1&destination=18.5204%2C73.8567',
   );
-  await expect(page.getByTitle('Active booking venues on OpenStreetMap')).toBeVisible({
+  await expect(
+    page.getByRole('region', { name: 'Active booking venues on Google Maps (address-only view)' }),
+  ).toBeVisible({
     timeout: 25000,
   });
   await bookings.getByRole('button', { name: /BOOK-MISSING/ }).click();

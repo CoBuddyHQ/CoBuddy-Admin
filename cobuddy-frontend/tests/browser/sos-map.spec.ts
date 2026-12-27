@@ -33,9 +33,6 @@ async function setup(page: Page, roles = ['SAFETY_OPERATOR']) {
   await page.addInitScript(() => localStorage.setItem('admin_token', 'sos-test-access'));
   // Keep browser tests independent of Google credentials and billable requests.
   await page.route('https://maps.googleapis.com/**', (route) => route.abort());
-  await page.route('https://www.openstreetmap.org/export/embed.html?*', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<p>Map fixture</p>' }),
-  );
   await page.route(
     (url) =>
       url.pathname.startsWith('/api/') &&
@@ -102,7 +99,9 @@ test('SOS map keeps escalations visible and links only valid reported coordinate
     'target',
     '_blank',
   );
-  await expect(page.getByTitle('SOS alert locations on OpenStreetMap')).toBeVisible({
+  await expect(
+    page.getByRole('region', { name: 'SOS alert locations on Google Maps (address-only view)' }),
+  ).toBeVisible({
     timeout: 25000,
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -189,7 +188,9 @@ test('a stalled Maps initialization reaches its deadline without hiding the SOS 
   );
   await page.goto('/safety/sos-dashboard');
   await expect(page.getByRole('article')).toHaveCount(3);
-  await expect(page.getByTitle('SOS alert locations on OpenStreetMap')).toBeVisible({
+  await expect(
+    page.getByRole('region', { name: 'SOS alert locations on Google Maps (address-only view)' }),
+  ).toBeVisible({
     timeout: 25000,
   });
   await expect(page.getByRole('article')).toHaveCount(3);

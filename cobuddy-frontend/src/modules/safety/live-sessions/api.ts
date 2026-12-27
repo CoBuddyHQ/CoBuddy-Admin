@@ -6,13 +6,20 @@ function resolveTelemetryLabel(liveLocation: Record<string, any> | null | undefi
   active: boolean;
   label: string;
 } {
-  if (!liveLocation || liveLocation.status === 'STOPPED') {
+  if (!liveLocation) {
+    return { active: false, label: 'Not shared' };
+  }
+  if (liveLocation.status === 'STOPPED' || liveLocation.active === false) {
     return { active: false, label: 'Telemetry stopped' };
   }
-  if (liveLocation.status === 'STALE') {
+  if (liveLocation.status === 'STALE' || liveLocation.isStale === true) {
     return { active: true, label: 'Telemetry stale' };
   }
-  if (liveLocation.status === 'ACTIVE' || liveLocation.consentGranted) {
+  if (
+    liveLocation.status === 'ACTIVE' ||
+    liveLocation.active === true ||
+    liveLocation.consentGranted === true
+  ) {
     return { active: true, label: 'Telemetry active' };
   }
   return { active: false, label: 'Not shared' };
@@ -21,8 +28,8 @@ function resolveTelemetryLabel(liveLocation: Record<string, any> | null | undefi
 function extractVenueLocation(booking: Record<string, any>): { lat: number; lng: number } | null {
   const venue = booking.venue;
   const live = booking.liveLocation;
-  const latRaw = live?.lat ?? venue?.lat ?? venue?.latitude ?? null;
-  const lngRaw = live?.lng ?? venue?.lng ?? venue?.longitude ?? null;
+  const latRaw = live?.latitude ?? live?.lat ?? venue?.lat ?? venue?.latitude ?? null;
+  const lngRaw = live?.longitude ?? live?.lng ?? venue?.lng ?? venue?.longitude ?? null;
   const lat = typeof latRaw === 'number' && Number.isFinite(latRaw) ? latRaw : null;
   const lng = typeof lngRaw === 'number' && Number.isFinite(lngRaw) ? lngRaw : null;
   if (lat === null || lng === null) return null;

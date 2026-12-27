@@ -568,8 +568,14 @@ export class InternalSyncService {
 
     const bookingRef = dto.bookingRef || `BK-${dto.bookingId.slice(0, 8).toUpperCase()}`;
 
-    const venueLat = Number.isFinite(dto.venueLat) && Math.abs(Number(dto.venueLat)) <= 90 ? Number(dto.venueLat) : null;
-    const venueLng = Number.isFinite(dto.venueLng) && Math.abs(Number(dto.venueLng)) <= 180 ? Number(dto.venueLng) : null;
+    const venueLat =
+      Number.isFinite(dto.venueLat) && Math.abs(Number(dto.venueLat)) <= 90
+        ? Number(dto.venueLat)
+        : null;
+    const venueLng =
+      Number.isFinite(dto.venueLng) && Math.abs(Number(dto.venueLng)) <= 180
+        ? Number(dto.venueLng)
+        : null;
     const venueSnapshot = {
       name: dto.venueName,
       address: dto.venueAddress || '',
@@ -1494,8 +1500,10 @@ export class InternalSyncService {
 
   async syncSosAlert(dto: any) {
     const alertRef = dto.alertRef || `SOS-${dto.id || Date.now()}`;
-    const hasLat = typeof dto.lat === 'number' && Number.isFinite(dto.lat) && Math.abs(dto.lat) <= 90;
-    const hasLng = typeof dto.lng === 'number' && Number.isFinite(dto.lng) && Math.abs(dto.lng) <= 180;
+    const hasLat =
+      typeof dto.lat === 'number' && Number.isFinite(dto.lat) && Math.abs(dto.lat) <= 90;
+    const hasLng =
+      typeof dto.lng === 'number' && Number.isFinite(dto.lng) && Math.abs(dto.lng) <= 180;
     const hasValidCoords = hasLat && hasLng && !(Number(dto.lat) === 0 && Number(dto.lng) === 0);
     // Never drop an emergency SOS if GPS is unavailable; store 0,0 sentinel only when schema requires non-null Float,
     // and UI getSosPosition/isValidAdminCoord explicitly render 0,0 as "Location unavailable".

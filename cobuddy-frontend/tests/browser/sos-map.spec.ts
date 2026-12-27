@@ -86,7 +86,11 @@ test('SOS map keeps escalations visible and links only valid reported coordinate
   await setup(page);
   await page.goto('/safety/sos-dashboard');
   await expect(page.getByRole('article')).toHaveCount(3);
-  await expect(page.getByText('Escalated', { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('article', { name: 'SOS alert for Customer two', exact: true })
+      .getByText('Escalated', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Locate Customer missing' })).toBeDisabled();
   await expect(page.getByText('Location unavailable for 1 alert(s).')).toBeVisible();
   await page.getByRole('button', { name: 'Locate Customer one', exact: true }).click();

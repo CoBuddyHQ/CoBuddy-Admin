@@ -16,3 +16,5 @@ in frontend environment files; `NEXT_PUBLIC_*` values are browser-visible.
 
 Start the backend separately from `../cobuddy-backend`. See the repository
 [README](../README.md) and [deployment guide](../DEPLOYMENT.md) for setup.
+
+Latest unified Google Maps release (Dec 27, 2026): `GoogleMapCanvas` (OSM iframe removed), Customer [`v1.0.87`](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.87), Companion [`v1.0.149`](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.149).

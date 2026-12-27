@@ -5,7 +5,7 @@ Current implementation: [backend structure](../docs/BACKEND_STRUCTURE.md) and
 
 NestJS + Prisma + PostgreSQL + Redis admin backend for CoBuddy companion booking platform.
 
-Current release scope and acceptance evidence: [Audit repair report](../AUDIT_REPAIR_REPORT.md) · Latest builds (Dec 27, 2026): Customer [`v1.0.87`](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.87) · Companion [`v1.0.149`](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.149) · Admin BE `af87cd0` (Azure HTTP 200).
+Current release scope and acceptance evidence: [Audit repair report](../AUDIT_REPAIR_REPORT.md) · Latest builds (Dec 27, 2026): Customer [`v1.0.92`](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.92) · Companion [`v1.0.151`](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.151) · Admin BE `c027d00` (Azure HTTP 200, deploy `52104182588`, Verify `52104182612`).
 The old demo seed has been removed; existing database records are not automatically deleted.
 
 ---

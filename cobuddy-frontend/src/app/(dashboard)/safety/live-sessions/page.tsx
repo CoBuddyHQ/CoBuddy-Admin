@@ -58,7 +58,7 @@ export default function LiveSessionsPage() {
 
   if (user && !canViewLiveSafety) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
         Access Restricted: Your Admin role does not include Safety Live Sessions permissions.
       </div>
     );
@@ -87,10 +87,10 @@ export default function LiveSessionsPage() {
               data-testid="safety-realtime-badge"
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
                 connectionState === 'live'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                   : connectionState === 'error'
-                    ? 'border-rose-200 bg-rose-50 text-rose-700'
-                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                    ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                    : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
               }`}
             >
               {connectionState === 'live' ? (
@@ -122,7 +122,7 @@ export default function LiveSessionsPage() {
       />
 
       {staleWarning && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{staleWarning}</span>
         </div>
@@ -130,36 +130,42 @@ export default function LiveSessionsPage() {
 
       {/* Safety Summary Strip */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card className="border-emerald-100 bg-emerald-50/50">
+        <Card className="border-emerald-100 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/30">
           <CardContent className="pt-5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-emerald-700 uppercase">Started Sessions</p>
-                <h3 className="mt-1 text-2xl font-bold text-emerald-950">
+                <p className="text-xs font-medium text-emerald-700 uppercase dark:text-emerald-300">
+                  Started Sessions
+                </p>
+                <h3 className="mt-1 text-2xl font-bold text-emerald-950 dark:text-emerald-100">
                   {activeSessions.length}
                 </h3>
               </div>
-              <ShieldCheck className="h-8 w-8 text-emerald-600 opacity-80" />
+              <ShieldCheck className="h-8 w-8 text-emerald-600 opacity-80 dark:text-emerald-400" />
             </div>
           </CardContent>
         </Card>
 
         <Card
-          className={sosCount > 0 ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50/50'}
+          className={
+            sosCount > 0
+              ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/40'
+              : 'border-border bg-muted/40'
+          }
         >
           <CardContent className="pt-5">
             <div className="flex items-center justify-between">
               <div>
                 <p
                   className={`text-xs font-medium uppercase ${
-                    sosCount > 0 ? 'text-red-700' : 'text-slate-600'
+                    sosCount > 0 ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'
                   }`}
                 >
                   Active SOS Alerts
                 </p>
                 <h3
                   className={`mt-1 text-2xl font-bold ${
-                    sosCount > 0 ? 'text-red-900' : 'text-slate-800'
+                    sosCount > 0 ? 'text-red-900 dark:text-red-200' : 'text-foreground'
                   }`}
                 >
                   {sosCount}
@@ -167,17 +173,19 @@ export default function LiveSessionsPage() {
               </div>
               <ShieldAlert
                 className={`h-8 w-8 ${
-                  sosCount > 0 ? 'animate-pulse text-red-600' : 'text-slate-400'
+                  sosCount > 0
+                    ? 'animate-pulse text-red-600 dark:text-red-400'
+                    : 'text-muted-foreground'
                 }`}
               />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200">
+        <Card className="border-border">
           <CardContent className="pt-5">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" />
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -191,18 +199,20 @@ export default function LiveSessionsPage() {
       </div>
 
       {/* Live Sessions Feed */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3">
-          <h2 className="text-sm font-semibold text-slate-800">Active Sessions Queue</h2>
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <div className="border-b border-border bg-muted/50 px-5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">Active Sessions Queue</h2>
         </div>
 
         {isLoading ? (
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
-            <span className="ml-2 text-sm text-slate-500">Loading active safety sessions...</span>
+            <span className="ml-2 text-sm text-muted-foreground">
+              Loading active safety sessions...
+            </span>
           </div>
         ) : isError ? (
-          <div className="m-5 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          <div className="m-5 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
             <p className="font-semibold">Unable to load live sessions</p>
             <p className="mt-1 text-xs">
               {String((error as any)?.response?.data?.message || (error as Error)?.message || '')}
@@ -214,19 +224,19 @@ export default function LiveSessionsPage() {
         ) : activeSessions.length === 0 ? (
           <div className="py-12 text-center">
             <ShieldCheck className="mx-auto mb-3 h-12 w-12 text-emerald-500 opacity-60" />
-            <p className="font-medium text-slate-700">No active started sessions in your scope</p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="font-medium text-foreground">No active started sessions in your scope</p>
+            <p className="mt-1 text-xs text-muted-foreground">
               Only started sessions appear here; ended sessions move to the Ended view in
               Operations.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-border">
             {activeSessions.map((session) => (
               <div
                 key={session.id}
                 className={`flex flex-col justify-between gap-4 p-5 transition-colors sm:flex-row sm:items-center ${
-                  session.sosTriggered ? 'bg-red-50/60' : 'hover:bg-slate-50/70'
+                  session.sosTriggered ? 'bg-red-50/60 dark:bg-red-950/30' : 'hover:bg-muted/40'
                 }`}
               >
                 <div className="space-y-1.5">
@@ -234,7 +244,7 @@ export default function LiveSessionsPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedSessionId(session.id)}
-                      className="font-mono text-xs font-semibold text-emerald-700 underline-offset-2 hover:underline"
+                      className="font-mono text-xs font-semibold text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400"
                     >
                       {session.sessionId || session.bookingRef}
                     </button>
@@ -242,8 +252,8 @@ export default function LiveSessionsPage() {
                       variant="outline"
                       className={
                         session.status === 'EXTENDED'
-                          ? 'border-amber-200 bg-amber-50 text-amber-700'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                       }
                     >
                       {formatSessionStatus(session.status)}
@@ -253,21 +263,21 @@ export default function LiveSessionsPage() {
                     ) : (
                       <Badge
                         variant="outline"
-                        className="border-emerald-200 bg-emerald-50 text-emerald-700"
+                        className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                       >
                         Safe
                       </Badge>
                     )}
-                    <Badge variant="outline" className="border-slate-200 text-slate-600">
+                    <Badge variant="outline" className="border-border text-muted-foreground">
                       {session.telemetryStatusLabel}
                     </Badge>
                   </div>
 
-                  <div className="text-sm font-medium text-slate-900">
+                  <div className="text-sm font-medium text-foreground">
                     {session.customerName} &harr; {session.companionName}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
                     <span>{session.service}</span>
                     <span className="flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5" />

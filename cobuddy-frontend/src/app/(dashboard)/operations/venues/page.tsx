@@ -67,49 +67,77 @@ export default function VenuesPage() {
     longitude: '',
   });
   const [editVenue, setEditVenue] = useState<any>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.names['en']) {
-      const selectedPt = placeTypes.find((pt) => pt.id === formData.categoryId);
-      const data = {
-        name: formData.names,
-        address: formData.address,
-        category: selectedPt ? selectedPt.displayName : { en: formData.categoryId },
-        city: formData.city,
-        photoUrl: formData.photoUrl,
-        latitude: Number(formData.latitude),
-        longitude: Number(formData.longitude),
-      };
-      try {
-        if (editVenue) await updateVenue({ id: editVenue.id, data });
-        else await createVenue(data);
-      } catch {
-        return;
-      }
-      setOpen(false);
-      setFormData({
-        names: {},
-        address: '',
-        categoryId: '',
-        city: '',
-        photoUrl: '',
-        latitude: '',
-        longitude: '',
-      });
+    setFormError(null);
+    if (!formData.names['en']?.trim()) {
+      setFormError('English venue name is required.');
+      return;
     }
+    if (!formData.categoryId) {
+      setFormError('Please select a category.');
+      return;
+    }
+    if (!formData.city) {
+      setFormError('Please select a city.');
+      return;
+    }
+    if (!isValidAdminCoord(formData.latitude, formData.longitude)) {
+      setFormError('Enter valid non-(0,0) latitude and longitude coordinates.');
+      return;
+    }
+    const selectedPt = placeTypes.find((pt) => pt.id === formData.categoryId);
+    const data = {
+      name: formData.names,
+      address: formData.address,
+      category: selectedPt ? selectedPt.displayName : { en: formData.categoryId },
+      city: formData.city,
+      photoUrl: formData.photoUrl,
+      latitude: Number(formData.latitude),
+      longitude: Number(formData.longitude),
+    };
+    try {
+      if (editVenue) await updateVenue({ id: editVenue.id, data });
+      else await createVenue(data);
+    } catch {
+      setFormError('Failed to save venue. Please check the fields and try again.');
+      return;
+    }
+    setOpen(false);
+    setEditVenue(null);
+    setFormError(null);
+    setFormData({
+      names: {},
+      address: '',
+      categoryId: '',
+      city: '',
+      photoUrl: '',
+      latitude: '',
+      longitude: '',
+    });
   };
 
   const handleEditTranslations = (venue: any) => {
+    const catEn = venue.category?.en || '';
+    const latStr =
+      typeof venue.latitude === 'number' && Number.isFinite(venue.latitude)
+        ? String(venue.latitude)
+        : '';
+    const lngStr =
+      typeof venue.longitude === 'number' && Number.isFinite(venue.longitude)
+        ? String(venue.longitude)
+        : '';
+    setFormError(null);
     setFormData({
-      names: { ...venue.name },
-      address: venue.address,
-      categoryId:
-        placeTypes.find((p) => p.displayName.en === venue.category.en)?.id ?? venue.category.en,
-      city: venue.city,
-      photoUrl: venue.photoUrl,
-      latitude: String(venue.latitude),
-      longitude: String(venue.longitude),
+      names: { ...(venue.name || {}) },
+      address: venue.address || '',
+      categoryId: placeTypes.find((p) => p.displayName?.en === catEn)?.id ?? catEn,
+      city: venue.city || '',
+      photoUrl: venue.photoUrl || '',
+      latitude: latStr,
+      longitude: lngStr,
     });
     setEditVenue(venue);
     setOpen(true);
@@ -154,7 +182,22 @@ export default function VenuesPage() {
                   }
                 }}
               >
-                <Button size="sm" onClick={() => setOpen(true)}>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditVenue(null);
+                    setFormData({
+                      names: {},
+                      address: '',
+                      categoryId: '',
+                      city: '',
+                      photoUrl: '',
+                      latitude: '',
+                      longitude: '',
+                    });
+                    setOpen(true);
+                  }}
+                >
                   Add Featured Venue
                 </Button>
                 <DialogContent className="max-h-[80vh] overflow-y-auto">
@@ -232,7 +275,7 @@ export default function VenuesPage() {
                         <GoogleMapCanvas
                           title="Venue pin preview"
                           pins={
-                            isValidAdminCoord(Number(formData.latitude), Number(formData.longitude))
+                            isValidAdminCoord(formData.latitude, formData.longitude)
                               ? [
                                   {
                                     id: 'venue-draft',
@@ -275,6 +318,11 @@ export default function VenuesPage() {
                         />
                       </div>
                     </div>
+                    {formError ? (
+                      <p role="alert" className="text-sm text-destructive">
+                        {formError}
+                      </p>
+                    ) : null}
                     <div className="flex justify-end pt-2">
                       <Button type="submit">{editVenue ? 'Save Changes' : 'Add Venue'}</Button>
                     </div>

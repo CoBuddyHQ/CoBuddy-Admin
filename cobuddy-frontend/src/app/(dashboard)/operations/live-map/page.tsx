@@ -131,7 +131,7 @@ export default function LiveMapPage() {
             Active Sessions ({filteredMarkers.length})
           </h2>
           {markers.length >= 500 && (
-            <p role="status" className="mb-3 text-sm text-amber-700">
+            <p role="status" className="mb-3 text-sm text-amber-700 dark:text-amber-400">
               Showing the latest 500 sessions. Additional sessions may not be displayed.
             </p>
           )}
@@ -169,14 +169,16 @@ export default function LiveMapPage() {
                       <Badge variant="outline">GPS Unavailable</Badge>
                     )}
                   </div>
-                  {item.liveLocation?.active && item.liveLocation.updatedAt && (
-                    <span className="block text-xs text-muted-foreground">
-                      Last ping: {new Date(item.liveLocation.updatedAt).toLocaleTimeString()}
-                      {item.liveLocation.accuracy
-                        ? ` (±${Math.round(item.liveLocation.accuracy)}m)`
-                        : ''}
-                    </span>
-                  )}
+                  {item.liveLocation?.active &&
+                    item.liveLocation.updatedAt &&
+                    Number.isFinite(Date.parse(item.liveLocation.updatedAt)) && (
+                      <span className="block text-xs text-muted-foreground">
+                        Last ping: {new Date(item.liveLocation.updatedAt).toLocaleTimeString()}
+                        {item.liveLocation.accuracy
+                          ? ` (±${Math.round(item.liveLocation.accuracy)}m)`
+                          : ''}
+                      </span>
+                    )}
                   {item.latitude === null && (
                     <span className="block text-xs text-muted-foreground">
                       Venue location unavailable
@@ -214,7 +216,8 @@ export default function LiveMapPage() {
                     {selected.liveLocation.accuracy
                       ? ` · Accuracy ±${Math.round(selected.liveLocation.accuracy)}m`
                       : ''}
-                    {selected.liveLocation.updatedAt
+                    {selected.liveLocation.updatedAt &&
+                    Number.isFinite(Date.parse(selected.liveLocation.updatedAt))
                       ? ` · Updated ${new Date(selected.liveLocation.updatedAt).toLocaleTimeString()} (${selected.liveLocation.isStale ? `STALE ${selected.liveLocation.ageSeconds}s` : `${selected.liveLocation.ageSeconds ?? 0}s ago`})`
                       : ''}
                   </p>

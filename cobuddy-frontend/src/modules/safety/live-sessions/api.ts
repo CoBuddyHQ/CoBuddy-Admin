@@ -2,6 +2,18 @@ import apiClient from '@/lib/api/client';
 import type { SessionSummary } from '@/modules/operations/active-sessions/types';
 import type { LiveSession } from './types';
 
+function isValidLiveCoord(lat: unknown, lng: unknown): lat is number {
+  return (
+    typeof lat === 'number' &&
+    Number.isFinite(lat) &&
+    Math.abs(lat) <= 90 &&
+    typeof lng === 'number' &&
+    Number.isFinite(lng) &&
+    Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+}
+
 function resolveTelemetryLabel(liveLocation: Record<string, any> | null | undefined): {
   active: boolean;
   label: string;
@@ -13,27 +25,34 @@ function resolveTelemetryLabel(liveLocation: Record<string, any> | null | undefi
     return { active: false, label: 'Telemetry stopped' };
   }
   if (liveLocation.status === 'STALE' || liveLocation.isStale === true) {
-    return { active: true, label: 'Telemetry stale' };
+    return { active: false, label: 'Telemetry stale' };
   }
-  if (
-    liveLocation.status === 'ACTIVE' ||
-    liveLocation.active === true ||
-    liveLocation.consentGranted === true
-  ) {
+  if (liveLocation.status === 'ACTIVE' || liveLocation.active === true) {
     return { active: true, label: 'Telemetry active' };
+  }
+  if (liveLocation.consentGranted === true) {
+    return { active: false, label: 'Awaiting first GPS fix' };
   }
   return { active: false, label: 'Not shared' };
 }
 
 function extractVenueLocation(booking: Record<string, any>): { lat: number; lng: number } | null {
-  const venue = booking.venue;
   const live = booking.liveLocation;
-  const latRaw = live?.latitude ?? live?.lat ?? venue?.lat ?? venue?.latitude ?? null;
-  const lngRaw = live?.longitude ?? live?.lng ?? venue?.lng ?? venue?.longitude ?? null;
-  const lat = typeof latRaw === 'number' && Number.isFinite(latRaw) ? latRaw : null;
-  const lng = typeof lngRaw === 'number' && Number.isFinite(lngRaw) ? lngRaw : null;
-  if (lat === null || lng === null) return null;
-  return { lat, lng };
+  const liveValid =
+    Boolean(live?.active) &&
+    Boolean(live?.consentGranted) &&
+    isValidLiveCoord(live?.latitude ?? live?.lat, live?.longitude ?? live?.lng);
+  if (liveValid) {
+    return { lat: Number(live.latitude ?? live.lat), lng: Number(live.longitude ?? live.lng) };
+  }
+  const venue = booking.venue;
+  const snapshot = booking.venueSnapshot;
+  const vLat = venue?.lat ?? venue?.latitude ?? snapshot?.lat ?? snapshot?.latitude;
+  const vLng = venue?.lng ?? venue?.longitude ?? snapshot?.lng ?? snapshot?.longitude;
+  if (isValidLiveCoord(vLat, vLng)) {
+    return { lat: Number(vLat), lng: Number(vLng) };
+  }
+  return null;
 }
 
 export async function getLiveSessions(): Promise<LiveSession[]> {

@@ -281,7 +281,10 @@ export function ApplicantReviewPanel({
             <Badge variant="outline">DOB Unavailable</Badge>
           )}
           <span className="text-muted-foreground">
-            Last updated {new Date(bundle.fetchedAt).toLocaleTimeString('en-IN')}
+            Last updated{' '}
+            {bundle.fetchedAt && Number.isFinite(Date.parse(bundle.fetchedAt))
+              ? new Date(bundle.fetchedAt).toLocaleTimeString('en-IN')
+              : 'Unavailable'}
           </span>
         </div>
         <Button
@@ -532,15 +535,15 @@ export function ApplicantReviewPanel({
             <div>
               <div className="text-xs text-muted-foreground">Approximate Area</div>
               <div className="font-mono text-xs mt-0.5">
-                {location?.latitude != null && location?.longitude != null
-                  ? `${location.latitude}, ${location.longitude} (~rounded)`
+                {isValidAdminCoord(location?.latitude, location?.longitude)
+                  ? `${location!.latitude}, ${location!.longitude} (~rounded)`
                   : 'No GPS coordinates'}
               </div>
             </div>
             <div>
               <div className="text-xs text-muted-foreground">Freshness</div>
               <div className="text-xs mt-0.5">
-                {location?.updatedAt
+                {location?.updatedAt && Number.isFinite(Date.parse(location.updatedAt))
                   ? new Date(location.updatedAt).toLocaleString('en-IN')
                   : 'Unavailable'}
                 {location?.isStale ? ' · Stale (>30m)' : ''}
@@ -637,7 +640,9 @@ export function ApplicantReviewPanel({
                       {entry.status}
                     </Badge>
                     <span className="text-muted-foreground">
-                      {new Date(entry.createdAt).toLocaleString('en-IN')}
+                      {entry.createdAt && Number.isFinite(Date.parse(entry.createdAt))
+                        ? new Date(entry.createdAt).toLocaleString('en-IN')
+                        : 'Unavailable'}
                     </span>
                   </span>
                 </div>
@@ -652,7 +657,10 @@ export function ApplicantReviewPanel({
               {bundle.auditLogs.slice(0, 10).map((log) => (
                 <div key={log.id} className="text-muted-foreground">
                   <span className="font-medium text-foreground">{log.action}</span> ·{' '}
-                  {log.adminName} · {new Date(log.timestamp).toLocaleString('en-IN')}
+                  {log.adminName} ·{' '}
+                  {log.timestamp && Number.isFinite(Date.parse(log.timestamp))
+                    ? new Date(log.timestamp).toLocaleString('en-IN')
+                    : 'Unavailable'}
                 </div>
               ))}
             </div>

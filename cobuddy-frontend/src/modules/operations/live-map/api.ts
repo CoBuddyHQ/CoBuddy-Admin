@@ -8,7 +8,8 @@ function isValidCoord(lat: unknown, lng: unknown): lat is number {
     Math.abs(lat) <= 90 &&
     typeof lng === 'number' &&
     Number.isFinite(lng) &&
-    Math.abs(lng) <= 180
+    Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
   );
 }
 

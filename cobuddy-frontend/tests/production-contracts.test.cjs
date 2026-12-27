@@ -171,7 +171,7 @@ test('disputes use one authorized endpoint and preserve structured state and ref
   assert.equal(requests[1].body.status, 'REFUND_PENDING');
 });
 
-test('booking map preserves unlocated bookings, accepts zero, and rejects out-of-range coordinates', async () => {
+test('booking map preserves unlocated bookings, rejects (0,0) sentinel, and rejects out-of-range coordinates', async () => {
   const { liveMapApi } = load('src/modules/operations/live-map/api.ts', {
     '@/lib/api/client': {
       get: async () => ({
@@ -181,17 +181,20 @@ test('booking map preserves unlocated bookings, accepts zero, and rejects out-of
             { id: 'missing' },
             { id: 'bad', venue: { lat: 91, lng: 0 } },
             { id: 'snapshot', venueSnapshot: { lat: 19, lng: 73 } },
+            { id: 'equator', venue: { lat: 0, lng: 12 } },
           ],
         },
       }),
     },
   });
   const rows = await liveMapApi.getLiveBookings();
-  assert.equal(rows.length, 4);
-  assert.equal(rows[0].latitude, 0);
+  assert.equal(rows.length, 5);
+  assert.equal(rows[0].latitude, null);
   assert.equal(rows[1].latitude, null);
   assert.equal(rows[2].latitude, null);
   assert.equal(rows[3].latitude, 19);
+  assert.equal(rows[4].latitude, 0);
+  assert.equal(rows[4].longitude, 12);
 });
 
 test('all twelve workflow adapters read authenticated HTTP envelopes and propagate failures', async () => {
@@ -324,7 +327,7 @@ test('SOS preserves escalated and investigating alerts and requests only open re
   assert.equal(requests[1].url, '/safety/sos/alert%2Fone/status');
 });
 
-test('SOS locations reject missing and invalid coordinates without discarding zero', () => {
+test('SOS locations reject missing, invalid, and (0,0) sentinel coordinates while keeping real equator pins', () => {
   const { getSosPosition, getSosMapLinks } = load('src/modules/safety/sos-dashboard/location.ts');
   for (const [latitude, longitude] of [
     [null, null],
@@ -334,11 +337,12 @@ test('SOS locations reject missing and invalid coordinates without discarding ze
     [18, -181],
     ['18', '73'],
     [Infinity, 73],
+    [0, 0],
   ]) {
     assert.equal(getSosPosition({ latitude, longitude }), null);
     assert.equal(getSosMapLinks({ latitude, longitude }), null);
   }
-  assert.equal(getSosPosition({ latitude: 0, longitude: 0 }).lat, 0);
+  assert.equal(getSosPosition({ latitude: 0, longitude: 12 }).lng, 12);
   const links = getSosMapLinks({ latitude: 18.5204, longitude: 73.8567 });
   assert.equal(new URL(links.directions).searchParams.get('destination'), '18.5204,73.8567');
   assert.equal(new URL(links.map).origin, 'https://www.google.com');

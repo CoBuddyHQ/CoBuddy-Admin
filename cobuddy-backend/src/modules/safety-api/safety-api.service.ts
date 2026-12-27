@@ -19,11 +19,42 @@ export class SafetyApiService {
     return scopedCities(user);
   }
 
+  private async buildSosCityScope(
+    client: Pick<Prisma.TransactionClient, 'customer' | 'companion'>,
+    cityIds: string[] | null | undefined,
+  ) {
+    if (!cityIds) return {};
+    const [customers, companions] = await Promise.all([
+      client.customer?.findMany?.({
+        where: { cityId: { in: cityIds } },
+        select: { id: true },
+      }) ?? Promise.resolve([]),
+      client.companion?.findMany?.({
+        where: { cityId: { in: cityIds } },
+        select: { id: true },
+      }) ?? Promise.resolve([]),
+    ]);
+    const custIds = (customers || []).map((c: any) => c.id);
+    const compIds = (companions || []).map((c: any) => c.id);
+    if (custIds.length === 0 && compIds.length === 0) {
+      return { booking: { cityId: { in: cityIds } } };
+    }
+    const orClauses: any[] = [{ booking: { cityId: { in: cityIds } } }];
+    if (custIds.length > 0) {
+      orClauses.push({ bookingId: null, userType: 'CUSTOMER', userId: { in: custIds } });
+    }
+    if (compIds.length > 0) {
+      orClauses.push({ bookingId: null, userType: 'COMPANION', userId: { in: compIds } });
+    }
+    return { OR: orClauses };
+  }
+
   async getSosAlerts(user: AuthStaffPayload, activeOnly = false) {
     const cityIds = this.cityScope(user);
+    const cityWhere = await this.buildSosCityScope(this.prisma, cityIds);
     const data = await this.prisma.sOSAlert.findMany({
       where: {
-        ...(cityIds ? { booking: { cityId: { in: cityIds } } } : {}),
+        ...cityWhere,
         ...(activeOnly ? { status: { in: activeSosStatuses } } : {}),
       },
       include: {
@@ -74,10 +105,11 @@ export class SafetyApiService {
     user: AuthStaffPayload,
   ) {
     const cityIds = this.cityScope(user);
+    const cityWhere = await this.buildSosCityScope(tx, cityIds);
     const existing = await tx.sOSAlert.findFirst({
       where: {
         id,
-        ...(cityIds ? { booking: { cityId: { in: cityIds } } } : {}),
+        ...cityWhere,
       },
     });
     if (!existing) throw new NotFoundException('SOS alert not found');
@@ -278,9 +310,10 @@ export class SafetyApiService {
 
   async getEmergencyWorkflows(user: AuthStaffPayload) {
     const cityIds = this.cityScope(user);
+    const cityWhere = await this.buildSosCityScope(this.prisma, cityIds);
     const alerts = await this.prisma.sOSAlert.findMany({
       where: {
-        ...(cityIds ? { booking: { cityId: { in: cityIds } } } : {}),
+        ...cityWhere,
         status: { in: activeSosStatuses },
       },
       include: { booking: { select: { id: true } } },

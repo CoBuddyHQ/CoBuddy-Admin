@@ -91,7 +91,7 @@ export default function SosDashboardPage() {
         </div>
       )}
       {activeAlerts.length >= 500 && (
-        <p role="alert" className="text-sm text-amber-700">
+        <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">
           Showing the latest 500 open alerts. Earlier alerts may also be active.
         </p>
       )}
@@ -143,7 +143,12 @@ export default function SosDashboardPage() {
               </div>
               <div className="space-y-1 break-words text-xs text-muted-foreground">
                 <p>{alert.sessionId || 'No linked session'}</p>
-                <p>Raised {new Date(alert.timestamp).toLocaleString()}</p>
+                <p>
+                  Raised{' '}
+                  {Number.isFinite(Date.parse(alert.timestamp))
+                    ? new Date(alert.timestamp).toLocaleString()
+                    : 'Time unavailable'}
+                </p>
                 {alert.otherPartyName && <p>With {alert.otherPartyName}</p>}
                 {alert.venue && <p>{alert.venue}</p>}
                 {!getSosPosition(alert) && (

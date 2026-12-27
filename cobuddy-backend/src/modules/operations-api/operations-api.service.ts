@@ -179,13 +179,26 @@ export class OperationsApiService {
         };
       }
 
-      const lat = Number(details.latitude);
-      const lng = Number(details.longitude);
+      const rawLat =
+        typeof details.latitude === 'number'
+          ? details.latitude
+          : typeof details.latitude === 'string' && details.latitude.trim() !== ''
+            ? Number(details.latitude.trim())
+            : NaN;
+      const rawLng =
+        typeof details.longitude === 'number'
+          ? details.longitude
+          : typeof details.longitude === 'string' && details.longitude.trim() !== ''
+            ? Number(details.longitude.trim())
+            : NaN;
+      const lat = rawLat;
+      const lng = rawLng;
       if (
         !Number.isFinite(lat) ||
         Math.abs(lat) > 90 ||
         !Number.isFinite(lng) ||
-        Math.abs(lng) > 180
+        Math.abs(lng) > 180 ||
+        (lat === 0 && lng === 0)
       ) {
         return {
           ...booking,

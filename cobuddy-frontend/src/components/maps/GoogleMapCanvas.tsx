@@ -36,31 +36,56 @@ const TONE_BADGE_CLASSES: Record<NonNullable<AdminMapPin['tone']>, string> = {
   neutral: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300',
 };
 
+const EMPTY_CIRCLES: AdminMapCircle[] = [];
+const EMPTY_POLYLINES: AdminMapPolyline[] = [];
+const authFailureListeners = new Set<() => void>();
+let originalGmAuthFailure: (() => void) | undefined;
+let gmAuthFailureInstalled = false;
+
+function subscribeGmAuthFailure(listener: () => void) {
+  const host = window as Window & { gm_authFailure?: () => void };
+  if (!gmAuthFailureInstalled) {
+    originalGmAuthFailure = host.gm_authFailure;
+    host.gm_authFailure = () => {
+      authFailureListeners.forEach((cb) => cb());
+      originalGmAuthFailure?.();
+    };
+    gmAuthFailureInstalled = true;
+  }
+  authFailureListeners.add(listener);
+  return () => {
+    authFailureListeners.delete(listener);
+    if (authFailureListeners.size === 0 && gmAuthFailureInstalled) {
+      host.gm_authFailure = originalGmAuthFailure;
+      originalGmAuthFailure = undefined;
+      gmAuthFailureInstalled = false;
+    }
+  };
+}
+
 export function useGoogleMapAvailability(active: boolean) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!active || ready || failed) return;
     const timer = window.setTimeout(() => setFailed(true), 12_000);
     return () => window.clearTimeout(timer);
-  }, [active, ready, failed]);
+  }, [active, ready, failed, attempt]);
 
   useEffect(() => {
     if (!active) return;
-    const host = window as Window & { gm_authFailure?: () => void };
-    const previous = host.gm_authFailure;
-    const handler = () => {
-      setFailed(true);
-      previous?.();
-    };
-    host.gm_authFailure = handler;
-    return () => {
-      if (host.gm_authFailure === handler) host.gm_authFailure = previous;
-    };
+    return subscribeGmAuthFailure(() => setFailed(true));
   }, [active]);
 
-  return { ready, setReady, failed, setFailed };
+  const retry = useCallback(() => {
+    setFailed(false);
+    setReady(false);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { ready, setReady, failed, setFailed, retry };
 }
 
 function MapCameraController({
@@ -74,28 +99,43 @@ function MapCameraController({
 }) {
   const map = useMap();
   const lastFit = useRef<number | null>(null);
+  const hadPinsRef = useRef(false);
+  const lastSingleKeyRef = useRef<string | null>(null);
   const selected = pins.find((p) => p.id === selectedId);
   const sLat = selected?.lat;
   const sLng = selected?.lng;
+  const singlePinKey =
+    pins.length === 1 ? `${pins[0].id}:${pins[0].lat.toFixed(6)},${pins[0].lng.toFixed(6)}` : null;
 
   useEffect(() => {
-    if (!map || !pins.length || lastFit.current === fitTrigger) return;
+    if (!map) return;
+    if (!pins.length) {
+      hadPinsRef.current = false;
+      lastSingleKeyRef.current = null;
+      return;
+    }
+    const gainedPins = !hadPinsRef.current;
+    hadPinsRef.current = true;
+    // Prioritize explicit selection over fitBounds in the same render cycle.
+    if (sLat !== undefined && sLng !== undefined) {
+      lastFit.current = fitTrigger;
+      map.panTo({ lat: sLat, lng: sLng });
+      map.setZoom(Math.max(map.getZoom() ?? 15, 15));
+      return;
+    }
+    const singleMoved = pins.length === 1 && lastSingleKeyRef.current !== singlePinKey;
+    if (lastFit.current === fitTrigger && !gainedPins && !singleMoved) return;
     lastFit.current = fitTrigger;
     if (pins.length === 1) {
+      lastSingleKeyRef.current = singlePinKey;
       map.moveCamera({ center: { lat: pins[0].lat, lng: pins[0].lng }, zoom: 14 });
     } else {
+      lastSingleKeyRef.current = null;
       const bounds = new google.maps.LatLngBounds();
       pins.forEach((p) => bounds.extend({ lat: p.lat, lng: p.lng }));
       map.fitBounds(bounds, 56);
     }
-  }, [map, pins, fitTrigger]);
-
-  useEffect(() => {
-    if (map && sLat !== undefined && sLng !== undefined) {
-      map.panTo({ lat: sLat, lng: sLng });
-      map.setZoom(Math.max(map.getZoom() ?? 15, 15));
-    }
-  }, [map, selectedId, sLat, sLng]);
+  }, [map, pins, fitTrigger, sLat, sLng, singlePinKey]);
 
   return null;
 }
@@ -170,15 +210,15 @@ export function GoogleMapCanvas({
   selectedId = null,
   onSelect,
   fitTrigger = 0,
-  circles = [],
-  polylines = [],
+  circles = EMPTY_CIRCLES,
+  polylines = EMPTY_POLYLINES,
   emptyMessage = 'No valid coordinates available for this view.',
   addressSummary,
   onMapClick,
   className = 'h-full w-full',
 }: GoogleMapCanvasProps) {
   const { apiKey, mapId, enabled, killSwitchOff } = getAdminGoogleMapsConfig();
-  const { ready, setReady, failed, setFailed } = useGoogleMapAvailability(enabled);
+  const { ready, setReady, failed, setFailed, retry } = useGoogleMapAvailability(enabled);
   const handleError = useCallback(() => setFailed(true), [setFailed]);
 
   const validPins = useMemo(() => pins.filter((p) => isValidAdminCoord(p.lat, p.lng)), [pins]);
@@ -203,26 +243,37 @@ export function GoogleMapCanvas({
             <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
             <span>{reasonText}</span>
           </div>
-          {focusPin && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <a
-                href={buildGoogleMapsDirectionsUrl(focusPin.lat, focusPin.lng)}
-                target="_blank"
-                rel="noopener noreferrer"
+          <div className="flex flex-wrap items-center gap-1.5">
+            {enabled && failed && (
+              <button
+                type="button"
+                onClick={retry}
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
               >
-                <ExternalLink className="h-3 w-3" /> Directions
-              </a>
-              <a
-                href={buildGoogleMapsSearchUrl(focusPin.lat, focusPin.lng)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              >
-                Google Maps
-              </a>
-            </div>
-          )}
+                <RefreshCw className="h-3 w-3" /> Retry Map
+              </button>
+            )}
+            {focusPin && (
+              <>
+                <a
+                  href={buildGoogleMapsDirectionsUrl(focusPin.lat, focusPin.lng)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                  <ExternalLink className="h-3 w-3" /> Directions
+                </a>
+                <a
+                  href={buildGoogleMapsSearchUrl(focusPin.lat, focusPin.lng)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                >
+                  Google Maps
+                </a>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">
@@ -273,7 +324,7 @@ export function GoogleMapCanvas({
                           Number.isFinite(pin.accuracyMeters) && (
                             <span>Accuracy ±{Math.round(pin.accuracyMeters)}m</span>
                           )}
-                        {pin.updatedAt && (
+                        {pin.updatedAt && Number.isFinite(Date.parse(pin.updatedAt)) && (
                           <span>Updated {new Date(pin.updatedAt).toLocaleString()}</span>
                         )}
                       </div>
@@ -312,8 +363,13 @@ export function GoogleMapCanvas({
           clickableIcons={false}
           onTilesLoaded={() => setReady(true)}
           onClick={(ev) => {
-            if (onMapClick && ev.detail.latLng) {
-              onMapClick(ev.detail.latLng.lat, ev.detail.latLng.lng);
+            if (!onMapClick || !ev.detail.latLng) return;
+            const rawLat = ev.detail.latLng.lat;
+            const rawLng = ev.detail.latLng.lng;
+            if (!Number.isFinite(rawLat) || !Number.isFinite(rawLng)) return;
+            const normLng = ((((rawLng + 180) % 360) + 360) % 360) - 180;
+            if (isValidAdminCoord(rawLat, normLng)) {
+              onMapClick(rawLat, normLng);
             }
           }}
         >
@@ -326,7 +382,7 @@ export function GoogleMapCanvas({
                 key={pin.id}
                 position={{ lat: pin.lat, lng: pin.lng }}
                 title={pin.sublabel ? `${pin.label}: ${pin.sublabel}` : pin.label}
-                onClick={() => onSelect?.(pin.id)}
+                onClick={onSelect ? () => onSelect(pin.id) : undefined}
                 zIndex={pin.zIndex ?? (isSelected ? 100 : 1)}
               >
                 <Pin

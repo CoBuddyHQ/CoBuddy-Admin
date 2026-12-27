@@ -40,16 +40,45 @@ export function CityList({
 }: CityListProps) {
   const [manageCity, setManageCity] = useState<City | null>(null);
   const [newAreaName, setNewAreaName] = useState<Record<string, string>>({});
+  const [newAreaLat, setNewAreaLat] = useState('');
+  const [newAreaLng, setNewAreaLng] = useState('');
+  const [areaError, setAreaError] = useState<string | null>(null);
 
   const { config } = useSystemConfig();
   const defaultHours = config?.serviceHours || { openTime: '06:00', closeTime: '23:00' };
 
   const handleAddArea = (e: React.FormEvent) => {
     e.preventDefault();
-    if (manageCity && newAreaName['en']) {
-      onAddArea(manageCity.id, newAreaName);
-      setNewAreaName({});
+    setAreaError(null);
+    if (!manageCity || !newAreaName['en']?.trim()) return;
+    const latTrim = newAreaLat.trim();
+    const lngTrim = newAreaLng.trim();
+    let lat: number | undefined;
+    let lng: number | undefined;
+    if (latTrim || lngTrim) {
+      if (!latTrim || !lngTrim) {
+        setAreaError('Provide both latitude and longitude, or leave both blank.');
+        return;
+      }
+      const nLat = Number(latTrim);
+      const nLng = Number(lngTrim);
+      if (
+        !Number.isFinite(nLat) ||
+        !Number.isFinite(nLng) ||
+        Math.abs(nLat) > 90 ||
+        Math.abs(nLng) > 180 ||
+        (nLat === 0 && nLng === 0)
+      ) {
+        setAreaError('Enter valid non-(0,0) latitude (-90..90) and longitude (-180..180).');
+        return;
+      }
+      lat = nLat;
+      lng = nLng;
     }
+    onAddArea(manageCity.id, newAreaName, lat, lng);
+    setNewAreaName({});
+    setNewAreaLat('');
+    setNewAreaLng('');
   };
 
   if (!data.length)
@@ -247,6 +276,39 @@ export function CityList({
                       />
                     </div>
                   ))}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium">Latitude (optional)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="-90"
+                      max="90"
+                      placeholder="e.g. 23.2599"
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors"
+                      value={newAreaLat}
+                      onChange={(e) => setNewAreaLat(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium">Longitude (optional)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="-180"
+                      max="180"
+                      placeholder="e.g. 77.4126"
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors"
+                      value={newAreaLng}
+                      onChange={(e) => setNewAreaLng(e.target.value)}
+                    />
+                  </div>
+                </div>
+                {areaError ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    {areaError}
+                  </p>
+                ) : null}
                 <Button type="submit" className="w-full" disabled={!newAreaName['en']}>
                   <Plus className="h-4 w-4 mr-2" /> Add Area
                 </Button>

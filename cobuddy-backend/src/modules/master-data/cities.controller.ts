@@ -7,6 +7,7 @@ import {
   Param,
   Body,
   Query,
+  BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
 import { StaffRole } from '@prisma/client';
@@ -20,6 +21,7 @@ import {
   UpdateCityDto,
   UpdateCityServiceHoursDto,
   CreateAreaDto,
+  UpdateAreaDto,
 } from './dto/master-data.dto';
 
 @Controller('master-data/cities')
@@ -93,11 +95,47 @@ export class CitiesController {
   })
   async createArea(@Param('id') cityId: string, @Body() dto: CreateAreaDto) {
     await this.service.findById('city', cityId);
+    if ((dto.lat !== undefined) !== (dto.lng !== undefined)) {
+      throw new BadRequestException('Provide both lat and lng, or omit both.');
+    }
+    if (dto.lat === 0 && dto.lng === 0) {
+      throw new BadRequestException('(0, 0) sentinel coordinates are not allowed.');
+    }
     this.service.invalidateBundleCache();
     const area = await this.prisma.area.create({
       data: { ...dto, cityId },
     });
     return { data: area, message: 'Area created' };
+  }
+
+  @Patch(':id/areas/:areaId')
+  @AuditLog({
+    action: 'UPDATE_AREA',
+    module: 'masterData',
+    resourceType: 'Area',
+    resourceIdParam: 'areaId',
+  })
+  async updateArea(
+    @Param('id') cityId: string,
+    @Param('areaId') areaId: string,
+    @Body() dto: UpdateAreaDto,
+  ) {
+    const area = await this.prisma.area.findUnique({ where: { id: areaId } });
+    if (!area || area.cityId !== cityId) {
+      throw new NotFoundException('Area not found for this city');
+    }
+    if ((dto.lat !== undefined) !== (dto.lng !== undefined)) {
+      throw new BadRequestException('Provide both lat and lng, or omit both.');
+    }
+    if (dto.lat === 0 && dto.lng === 0) {
+      throw new BadRequestException('(0, 0) sentinel coordinates are not allowed.');
+    }
+    this.service.invalidateBundleCache();
+    const updated = await this.prisma.area.update({
+      where: { id: areaId },
+      data: dto,
+    });
+    return { data: updated, message: 'Area updated' };
   }
 
   @Patch(':id/areas/:areaId/toggle')

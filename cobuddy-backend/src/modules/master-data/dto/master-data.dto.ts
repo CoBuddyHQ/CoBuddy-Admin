@@ -8,7 +8,22 @@ import {
   Max,
   IsObject,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+
+const emptyStrToUndef = ({
+  value,
+  obj,
+  key,
+}: {
+  value: unknown;
+  obj?: Record<string, unknown>;
+  key: string;
+}) => {
+  const raw = obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : value;
+  if (raw === null || raw === undefined) return undefined;
+  if (typeof raw === 'string' && raw.trim() === '') return undefined;
+  return raw;
+};
 import {
   InterestType,
   ReviewTagPolarity,
@@ -36,8 +51,15 @@ export class UpdateCityServiceHoursDto {
 export class CreateAreaDto {
   @IsObject() name: Record<string, any>;
   @IsOptional() @IsBoolean() active?: boolean;
-  @IsOptional() @IsNumber() lat?: number;
-  @IsOptional() @IsNumber() lng?: number;
+  @Transform(emptyStrToUndef) @IsOptional() @IsNumber() @Min(-90) @Max(90) lat?: number;
+  @Transform(emptyStrToUndef) @IsOptional() @IsNumber() @Min(-180) @Max(180) lng?: number;
+}
+
+export class UpdateAreaDto {
+  @IsOptional() @IsObject() name?: Record<string, any>;
+  @IsOptional() @IsBoolean() active?: boolean;
+  @Transform(emptyStrToUndef) @IsOptional() @IsNumber() @Min(-90) @Max(90) lat?: number;
+  @Transform(emptyStrToUndef) @IsOptional() @IsNumber() @Min(-180) @Max(180) lng?: number;
 }
 
 export class CreateInterestDto {

@@ -27,7 +27,7 @@ import { SyncLegalConsentDto } from './dto/sync-legal-consent.dto';
 import { StopSessionLocationDto, SyncSessionLocationDto } from './dto/sync-session-location.dto';
 import { AcknowledgeViolationDto, SyncAppealDto } from './dto/sync-appeal.dto';
 import { SyncProfileChangeRequestDto } from './dto/sync-profile-change-request.dto';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { SessionsRealtimeService } from './sessions-realtime.service';
 
 // Internal S2S mirrors cannot authenticate; this is a non-credential sentinel.
@@ -259,7 +259,7 @@ export class InternalSyncService {
     };
   }
 
-  async syncBooking(dto: SyncBookingDto) {
+  async syncBooking(dto: SyncBookingDto): Promise<any> {
     this.logger.log(`[Admin S2S Sync] Syncing booking ${dto.bookingId} with status ${dto.status}`);
 
     const mappedStatus = this.mapBookingStatus(dto.status);
@@ -368,11 +368,52 @@ export class InternalSyncService {
         ? new Date(Math.max(existingMs, explicitEventDate.getTime()))
         : new Date();
 
+      const parseStrictVenueCoord = (v: unknown): number | null => {
+        if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+        if (typeof v === 'string' && v.trim() !== '') {
+          const n = Number(v.trim());
+          return Number.isFinite(n) ? n : null;
+        }
+        return null;
+      };
+      const nextVenueLat = parseStrictVenueCoord(dto.venueLat);
+      const nextVenueLng = parseStrictVenueCoord(dto.venueLng);
+      const hasNextVenueCoords =
+        nextVenueLat !== null &&
+        nextVenueLng !== null &&
+        Math.abs(nextVenueLat) <= 90 &&
+        Math.abs(nextVenueLng) <= 180 &&
+        !(nextVenueLat === 0 && nextVenueLng === 0);
+      const hasVenueUpdate = Boolean(
+        dto.venueName ||
+        dto.venueAddress ||
+        dto.venueArea ||
+        dto.venueCity ||
+        hasNextVenueCoords ||
+        dto.venuePlaceId,
+      );
+      const prevVenueSnapshot =
+        existingBooking.venueSnapshot && typeof existingBooking.venueSnapshot === 'object'
+          ? (existingBooking.venueSnapshot as Record<string, any>)
+          : {};
+      const mergedVenueSnapshot = hasVenueUpdate
+        ? {
+            ...prevVenueSnapshot,
+            ...(dto.venueName ? { name: dto.venueName } : {}),
+            ...(dto.venueAddress ? { address: dto.venueAddress } : {}),
+            ...(dto.venueArea ? { area: dto.venueArea } : {}),
+            ...(dto.venueCity ? { city: dto.venueCity } : {}),
+            ...(hasNextVenueCoords ? { lat: nextVenueLat, lng: nextVenueLng } : {}),
+            ...(dto.venuePlaceId ? { placeId: dto.venuePlaceId } : {}),
+          }
+        : undefined;
+
       const updated = await this.prisma.booking.update({
         where: { id: dto.bookingId, status: existingBooking.status },
         data: {
           status: mappedStatus,
           statusChangedAt: nextChangedAt,
+          ...(mergedVenueSnapshot ? { venueSnapshot: mergedVenueSnapshot } : {}),
           ...(parsedNextEnd ? { endTime: parsedNextEnd } : {}),
           ...(nextDuration !== null ? { durationMins: nextDuration } : {}),
           ...(dto.bookingAmount !== undefined &&
@@ -568,14 +609,24 @@ export class InternalSyncService {
 
     const bookingRef = dto.bookingRef || `BK-${dto.bookingId.slice(0, 8).toUpperCase()}`;
 
-    const venueLat =
-      Number.isFinite(dto.venueLat) && Math.abs(Number(dto.venueLat)) <= 90
-        ? Number(dto.venueLat)
-        : null;
-    const venueLng =
-      Number.isFinite(dto.venueLng) && Math.abs(Number(dto.venueLng)) <= 180
-        ? Number(dto.venueLng)
-        : null;
+    const parseStrictCoord = (v: unknown): number | null => {
+      if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+      if (typeof v === 'string' && v.trim() !== '') {
+        const parsed = Number(v.trim());
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+      return null;
+    };
+    const rawVenueLat = parseStrictCoord(dto.venueLat);
+    const rawVenueLng = parseStrictCoord(dto.venueLng);
+    const hasValidVenueCoords =
+      rawVenueLat !== null &&
+      rawVenueLng !== null &&
+      Math.abs(rawVenueLat) <= 90 &&
+      Math.abs(rawVenueLng) <= 180 &&
+      !(rawVenueLat === 0 && rawVenueLng === 0);
+    const venueLat = hasValidVenueCoords ? rawVenueLat : null;
+    const venueLng = hasValidVenueCoords ? rawVenueLng : null;
     const venueSnapshot = {
       name: dto.venueName,
       address: dto.venueAddress || '',
@@ -586,34 +637,39 @@ export class InternalSyncService {
     };
 
     const initialChangedAt = explicitEventDate || new Date();
-    const booking = await this.prisma.booking.upsert({
-      where: { id: dto.bookingId },
-      update: {
-        status: mappedStatus,
-        statusChangedAt: initialChangedAt,
-        paymentStatus: dto.paymentStatus,
-        adminCancelNote: dto.cancelReason,
-        ...(companion ? { companionId: companion.id } : {}),
-      },
-      create: {
-        id: dto.bookingId,
-        bookingRef,
-        customerId,
-        companionId: companion ? companion.id : null,
-        cityId: city.id,
-        activityLabel: dto.activityName,
-        venueSnapshot,
-        startTime,
-        endTime,
-        durationMins,
-        status: mappedStatus,
-        statusChangedAt: initialChangedAt,
-        bookingAmount: new Prisma.Decimal(dto.bookingAmount),
-        platformFeeAmount: new Prisma.Decimal(dto.platformFeeAmount),
-        companionNetAmount: new Prisma.Decimal(dto.companionNetAmount),
-        paymentStatus: dto.paymentStatus,
-      },
-    });
+    let booking: any;
+    try {
+      booking = await this.prisma.booking.upsert({
+        where: { id: dto.bookingId },
+        // Guard against concurrent-create races: never clobber venueSnapshot or regress status.
+        update: {
+          ...(companion ? { companionId: companion.id } : {}),
+        },
+        create: {
+          id: dto.bookingId,
+          bookingRef,
+          customerId,
+          companionId: companion ? companion.id : null,
+          cityId: city.id,
+          activityLabel: dto.activityName,
+          venueSnapshot,
+          startTime,
+          endTime,
+          durationMins,
+          status: mappedStatus,
+          statusChangedAt: initialChangedAt,
+          bookingAmount: new Prisma.Decimal(dto.bookingAmount),
+          platformFeeAmount: new Prisma.Decimal(dto.platformFeeAmount),
+          companionNetAmount: new Prisma.Decimal(dto.companionNetAmount),
+          paymentStatus: dto.paymentStatus,
+        },
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        return this.syncBooking(dto);
+      }
+      throw err;
+    }
 
     // The Admin S2S booking payload is a status projection, not payment proof.
     // Do not invent wallet charges, Razorpay transaction IDs, matched
@@ -1499,27 +1555,17 @@ export class InternalSyncService {
   }
 
   async syncSosAlert(dto: any) {
-    const alertRef = dto.alertRef || `SOS-${dto.id || Date.now()}`;
     const hasLat =
       typeof dto.lat === 'number' && Number.isFinite(dto.lat) && Math.abs(dto.lat) <= 90;
     const hasLng =
       typeof dto.lng === 'number' && Number.isFinite(dto.lng) && Math.abs(dto.lng) <= 180;
     const hasValidCoords = hasLat && hasLng && !(Number(dto.lat) === 0 && Number(dto.lng) === 0);
-    // Never drop an emergency SOS if GPS is unavailable; store 0,0 sentinel only when schema requires non-null Float,
-    // and UI getSosPosition/isValidAdminCoord explicitly render 0,0 as "Location unavailable".
-    if (!hasValidCoords) {
-      this.logger.warn(`SOS alert ${alertRef} synced without valid GPS coordinates.`);
-    }
-    const lat = hasValidCoords ? Number(dto.lat) : 0;
-    const lng = hasValidCoords ? Number(dto.lng) : 0;
-    const bookingId = dto.bookingId ? dto.bookingId : null;
-
-    let validBookingId: string | null = null;
-    if (bookingId) {
-      const b = await this.prisma.booking.findUnique({ where: { id: bookingId } });
-      if (b) validBookingId = b.id;
-    }
-
+    const rawAlertRef =
+      typeof dto.alertRef === 'string' && dto.alertRef.trim()
+        ? dto.alertRef.trim()
+        : dto.id
+          ? `SOS-${String(dto.id).trim()}`
+          : '';
     let sosStatus: any = 'TRIGGERED';
     if (dto.status) {
       const s = String(dto.status).toUpperCase();
@@ -1540,6 +1586,41 @@ export class InternalSyncService {
         sosStatus = 'RESOLVED_REAL_INCIDENT';
       }
     }
+    const alertRef =
+      rawAlertRef ||
+      `SOS-DET-${createHash('sha256')
+        .update(
+          `${dto.userId || ''}|${dto.userType || ''}|${dto.bookingId || 'none'}|${hasValidCoords ? `${Number(dto.lat).toFixed(4)},${Number(dto.lng).toFixed(4)}` : 'nocoords'}`,
+        )
+        .digest('hex')
+        .slice(0, 16)
+        .toUpperCase()}`;
+    if (!rawAlertRef) {
+      this.logger.warn(
+        `SOS alert synced without alertRef/id; derived deterministic key ${alertRef}.`,
+      );
+    }
+    // Never drop an emergency SOS if GPS is unavailable; store 0,0 sentinel only when schema requires non-null Float,
+    // and UI getSosPosition/isValidAdminCoord explicitly render 0,0 as "Location unavailable".
+    if (!hasValidCoords) {
+      this.logger.warn(`SOS alert ${alertRef} synced without valid GPS coordinates.`);
+    }
+    const lat = hasValidCoords ? Number(dto.lat) : 0;
+    const lng = hasValidCoords ? Number(dto.lng) : 0;
+    const bookingId = dto.bookingId ? dto.bookingId : null;
+
+    let validBookingId: string | null = null;
+    if (bookingId) {
+      const b = await this.prisma.booking.findUnique({ where: { id: bookingId } });
+      if (b) validBookingId = b.id;
+    }
+
+    const existingSos = await this.prisma.sOSAlert
+      .findUnique?.({
+        where: { alertRef },
+        select: { id: true, bookingId: true },
+      })
+      ?.catch?.(() => null);
 
     const isResolved =
       sosStatus === 'RESOLVED_FALSE_ALARM' || sosStatus === 'RESOLVED_REAL_INCIDENT';
@@ -1547,10 +1628,12 @@ export class InternalSyncService {
     const sos = await this.prisma.sOSAlert.upsert({
       where: { alertRef },
       update: {
-        lat,
-        lng,
+        ...(hasValidCoords ? { lat, lng } : {}),
         status: sosStatus,
-        authoritiesContacted: Boolean(dto.authoritiesContacted),
+        ...(dto.authoritiesContacted !== undefined
+          ? { authoritiesContacted: Boolean(dto.authoritiesContacted) }
+          : {}),
+        ...(validBookingId && !existingSos?.bookingId ? { bookingId: validBookingId } : {}),
         ...(isResolved
           ? { resolvedAt: new Date(), resolvedNote: dto.note || 'Resolved by user' }
           : {}),

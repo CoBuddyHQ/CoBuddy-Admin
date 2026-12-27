@@ -34,24 +34,30 @@ export interface AdminMapPolyline {
   geodesic?: boolean;
 }
 
+function parseStrictCoord(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
 export function isValidAdminCoord(lat: unknown, lng: unknown): boolean {
-  const nLat = typeof lat === 'number' ? lat : Number(lat);
-  const nLng = typeof lng === 'number' ? lng : Number(lng);
-  return (
-    Number.isFinite(nLat) &&
-    Number.isFinite(nLng) &&
-    nLat >= -90 &&
-    nLat <= 90 &&
-    nLng >= -180 &&
-    nLng <= 180
-  );
+  const nLat = parseStrictCoord(lat);
+  const nLng = parseStrictCoord(lng);
+  if (nLat === null || nLng === null) return false;
+  if (nLat === 0 && nLng === 0) return false;
+  return nLat >= -90 && nLat <= 90 && nLng >= -180 && nLng <= 180;
 }
 
 export function getAdminGoogleMapsConfig() {
   const enabledFlag = (process.env.NEXT_PUBLIC_GOOGLE_MAPS_ENABLED || '').trim().toLowerCase();
   const apiKey = (process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '').trim();
   const mapId = (process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || '').trim() || 'DEMO_MAP_ID';
-  const killSwitchOff = enabledFlag === 'false' || enabledFlag === '0';
+  const killSwitchOff = enabledFlag !== 'true';
   return {
     apiKey,
     mapId,

@@ -1,4 +1,20 @@
 import { IsString, IsNotEmpty, IsOptional, IsNumber } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+const emptyStringToUndefined = ({
+  value,
+  obj,
+  key,
+}: {
+  value: unknown;
+  obj?: Record<string, unknown>;
+  key: string;
+}) => {
+  const raw = obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : value;
+  if (raw === null || raw === undefined) return undefined;
+  if (typeof raw === 'string' && raw.trim() === '') return undefined;
+  return raw;
+};
 
 export class SyncBookingDto {
   @IsString()
@@ -61,10 +77,12 @@ export class SyncBookingDto {
   @IsOptional()
   venueCity?: string;
 
+  @Transform(emptyStringToUndefined)
   @IsNumber()
   @IsOptional()
   venueLat?: number;
 
+  @Transform(emptyStringToUndefined)
   @IsNumber()
   @IsOptional()
   venueLng?: number;

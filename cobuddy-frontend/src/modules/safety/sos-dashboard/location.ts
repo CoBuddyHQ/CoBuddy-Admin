@@ -7,6 +7,7 @@ export function getSosPosition(alert: Pick<SosAlert, 'latitude' | 'longitude'>) 
     typeof longitude !== 'number' ||
     !Number.isFinite(latitude) ||
     !Number.isFinite(longitude) ||
+    (latitude === 0 && longitude === 0) ||
     Math.abs(latitude) > 90 ||
     Math.abs(longitude) > 180
   ) {

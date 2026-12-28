@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+  Optional,
+} from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.module';
 import { MasterDataService } from '@/modules/master-data/master-data.service';
 import { Prisma } from '@prisma/client';
@@ -16,7 +22,12 @@ function isValidTimeZone(tz: string): boolean {
   }
 }
 
-function validateFiniteInt(label: string, raw: unknown, min: number, max: number): number | undefined {
+function validateFiniteInt(
+  label: string,
+  raw: unknown,
+  min: number,
+  max: number,
+): number | undefined {
   if (raw === undefined || raw === null) return undefined;
   const n = Number(raw);
   if (!Number.isFinite(n) || !Number.isInteger(n) || n < min || n > max) {
@@ -44,45 +55,118 @@ export class AppConfigsService {
     }
 
     if (booking.timezone !== undefined) {
-      if (typeof booking.timezone !== 'string' || !booking.timezone.trim() || !isValidTimeZone(booking.timezone.trim())) {
-        throw new BadRequestException('booking.timezone must be a valid IANA timezone (e.g. Asia/Kolkata).');
+      if (
+        typeof booking.timezone !== 'string' ||
+        !booking.timezone.trim() ||
+        !isValidTimeZone(booking.timezone.trim())
+      ) {
+        throw new BadRequestException(
+          'booking.timezone must be a valid IANA timezone (e.g. Asia/Kolkata).',
+        );
       }
     }
 
-    const advanceWindowDays = validateFiniteInt('booking.advanceWindowDays', booking.advanceWindowDays, 1, 30);
-    const bookNowLeadMinutes = validateFiniteInt('booking.bookNowLeadMinutes', booking.bookNowLeadMinutes, 15, 240);
-    const bookNowAcceptMinutes = validateFiniteInt('booking.bookNowAcceptMinutes', booking.bookNowAcceptMinutes, 5, 60);
-    const sameDayAcceptMinutes = validateFiniteInt('booking.sameDayAcceptMinutes', booking.sameDayAcceptMinutes, 10, 360);
-    const advanceAcceptMinutes = validateFiniteInt('booking.advanceAcceptMinutes', booking.advanceAcceptMinutes, 30, 1440);
-    const bookNowPayHoldMinutes = validateFiniteInt('booking.bookNowPayHoldMinutes', booking.bookNowPayHoldMinutes, 5, 30);
-    const sameDayPayHoldMinutes = validateFiniteInt('booking.sameDayPayHoldMinutes', booking.sameDayPayHoldMinutes, 5, 60);
-    const advancePayHoldMinutes = validateFiniteInt('booking.advancePayHoldMinutes', booking.advancePayHoldMinutes, 10, 120);
-    const travelPrepMinutes = validateFiniteInt('booking.travelPrepMinutes', booking.travelPrepMinutes, 10, 120);
-    const betweenSessionGapMinutes = validateFiniteInt('booking.betweenSessionGapMinutes', booking.betweenSessionGapMinutes, 0, 180);
-    const minAcceptWindowMinutes = validateFiniteInt('booking.minAcceptWindowMinutes', booking.minAcceptWindowMinutes, 1, 30);
+    const advanceWindowDays = validateFiniteInt(
+      'booking.advanceWindowDays',
+      booking.advanceWindowDays,
+      1,
+      30,
+    );
+    const bookNowLeadMinutes = validateFiniteInt(
+      'booking.bookNowLeadMinutes',
+      booking.bookNowLeadMinutes,
+      15,
+      240,
+    );
+    const bookNowAcceptMinutes = validateFiniteInt(
+      'booking.bookNowAcceptMinutes',
+      booking.bookNowAcceptMinutes,
+      5,
+      60,
+    );
+    const sameDayAcceptMinutes = validateFiniteInt(
+      'booking.sameDayAcceptMinutes',
+      booking.sameDayAcceptMinutes,
+      10,
+      360,
+    );
+    const advanceAcceptMinutes = validateFiniteInt(
+      'booking.advanceAcceptMinutes',
+      booking.advanceAcceptMinutes,
+      30,
+      1440,
+    );
+    const bookNowPayHoldMinutes = validateFiniteInt(
+      'booking.bookNowPayHoldMinutes',
+      booking.bookNowPayHoldMinutes,
+      5,
+      30,
+    );
+    const sameDayPayHoldMinutes = validateFiniteInt(
+      'booking.sameDayPayHoldMinutes',
+      booking.sameDayPayHoldMinutes,
+      5,
+      60,
+    );
+    const advancePayHoldMinutes = validateFiniteInt(
+      'booking.advancePayHoldMinutes',
+      booking.advancePayHoldMinutes,
+      10,
+      120,
+    );
+    const travelPrepMinutes = validateFiniteInt(
+      'booking.travelPrepMinutes',
+      booking.travelPrepMinutes,
+      10,
+      120,
+    );
+    const betweenSessionGapMinutes = validateFiniteInt(
+      'booking.betweenSessionGapMinutes',
+      booking.betweenSessionGapMinutes,
+      0,
+      180,
+    );
+    const minAcceptWindowMinutes = validateFiniteInt(
+      'booking.minAcceptWindowMinutes',
+      booking.minAcceptWindowMinutes,
+      1,
+      30,
+    );
 
     let bookNowMaxHoursAway: number | undefined;
     if (booking.bookNowMaxHoursAway !== undefined && booking.bookNowMaxHoursAway !== null) {
       const n = Number(booking.bookNowMaxHoursAway);
       if (!Number.isFinite(n) || n < 0.5 || n > 6) {
-        throw new BadRequestException('booking.bookNowMaxHoursAway must be between 0.5 and 6 hours.');
+        throw new BadRequestException(
+          'booking.bookNowMaxHoursAway must be between 0.5 and 6 hours.',
+        );
       }
       bookNowMaxHoursAway = n;
     }
 
-    if (booking.allowCrossMidnightEnd !== undefined && typeof booking.allowCrossMidnightEnd !== 'boolean') {
+    if (
+      booking.allowCrossMidnightEnd !== undefined &&
+      typeof booking.allowCrossMidnightEnd !== 'boolean'
+    ) {
       throw new BadRequestException('booking.allowCrossMidnightEnd must be a boolean.');
     }
 
     if (booking.durationOptionsHours !== undefined) {
-      if (!Array.isArray(booking.durationOptionsHours) || booking.durationOptionsHours.length === 0) {
-        throw new BadRequestException('booking.durationOptionsHours must be a non-empty array of integers (1-8).');
+      if (
+        !Array.isArray(booking.durationOptionsHours) ||
+        booking.durationOptionsHours.length === 0
+      ) {
+        throw new BadRequestException(
+          'booking.durationOptionsHours must be a non-empty array of integers (1-8).',
+        );
       }
       const seen = new Set<number>();
       for (const item of booking.durationOptionsHours) {
         const h = Number(item);
         if (!Number.isInteger(h) || h < 1 || h > 8) {
-          throw new BadRequestException('booking.durationOptionsHours items must be integers between 1 and 8.');
+          throw new BadRequestException(
+            'booking.durationOptionsHours items must be integers between 1 and 8.',
+          );
         }
         if (seen.has(h)) {
           throw new BadRequestException('booking.durationOptionsHours must contain unique values.');
@@ -94,7 +178,9 @@ export class AppConfigsService {
     const effectiveMaxMin = (bookNowMaxHoursAway ?? 2) * 60;
     const effectiveLeadMin = bookNowLeadMinutes ?? 60;
     if (effectiveLeadMin > effectiveMaxMin) {
-      throw new BadRequestException('booking.bookNowLeadMinutes cannot exceed booking.bookNowMaxHoursAway * 60.');
+      throw new BadRequestException(
+        'booking.bookNowLeadMinutes cannot exceed booking.bookNowMaxHoursAway * 60.',
+      );
     }
     const effectiveMinAccept = minAcceptWindowMinutes ?? 5;
     const effectivePayHold = bookNowPayHoldMinutes ?? 10;

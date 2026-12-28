@@ -6,7 +6,9 @@ describe('AppConfigsService booking policy validation', () => {
     const prisma = {
       appConfig: {
         findUnique: jest.fn().mockResolvedValue(null),
-        upsert: jest.fn().mockImplementation(async ({ create }: any) => ({ id: 'cfg-1', ...create })),
+        upsert: jest
+          .fn()
+          .mockImplementation(async ({ create }: any) => ({ id: 'cfg-1', ...create })),
         create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'cfg-1', ...data })),
         update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'cfg-1', ...data })),
       },

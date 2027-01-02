@@ -178,4 +178,24 @@ export class SyncBookingDto {
   @IsString()
   @IsOptional()
   endedByActorId?: string;
+
+  @IsString()
+  @IsOptional()
+  bookingMode?: string;
+
+  @IsString()
+  @IsOptional()
+  acceptExpiresAt?: string;
+
+  @IsString()
+  @IsOptional()
+  paymentDueAt?: string;
+
+  @IsString()
+  @IsOptional()
+  policyVersion?: string;
+
+  @IsString()
+  @IsOptional()
+  deliveryStatus?: string;
 }

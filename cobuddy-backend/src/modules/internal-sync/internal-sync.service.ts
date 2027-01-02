@@ -390,7 +390,12 @@ export class InternalSyncService {
         dto.venueArea ||
         dto.venueCity ||
         hasNextVenueCoords ||
-        dto.venuePlaceId,
+        dto.venuePlaceId ||
+        dto.bookingMode ||
+        dto.acceptExpiresAt ||
+        dto.paymentDueAt ||
+        dto.policyVersion ||
+        dto.deliveryStatus,
       );
       const prevVenueSnapshot =
         existingBooking.venueSnapshot && typeof existingBooking.venueSnapshot === 'object'
@@ -405,6 +410,11 @@ export class InternalSyncService {
             ...(dto.venueCity ? { city: dto.venueCity } : {}),
             ...(hasNextVenueCoords ? { lat: nextVenueLat, lng: nextVenueLng } : {}),
             ...(dto.venuePlaceId ? { placeId: dto.venuePlaceId } : {}),
+            ...(dto.bookingMode ? { bookingMode: dto.bookingMode } : {}),
+            ...(dto.acceptExpiresAt ? { acceptExpiresAt: dto.acceptExpiresAt } : {}),
+            ...(dto.paymentDueAt ? { paymentDueAt: dto.paymentDueAt } : {}),
+            ...(dto.policyVersion ? { policyVersion: dto.policyVersion } : {}),
+            ...(dto.deliveryStatus ? { deliveryStatus: dto.deliveryStatus } : {}),
           }
         : undefined;
 
@@ -634,6 +644,11 @@ export class InternalSyncService {
       city: dto.venueCity || this.cityLabel(city.name),
       ...(venueLat !== null && venueLng !== null ? { lat: venueLat, lng: venueLng } : {}),
       ...(dto.venuePlaceId ? { placeId: dto.venuePlaceId } : {}),
+      ...(dto.bookingMode ? { bookingMode: dto.bookingMode } : {}),
+      ...(dto.acceptExpiresAt ? { acceptExpiresAt: dto.acceptExpiresAt } : {}),
+      ...(dto.paymentDueAt ? { paymentDueAt: dto.paymentDueAt } : {}),
+      ...(dto.policyVersion ? { policyVersion: dto.policyVersion } : {}),
+      ...(dto.deliveryStatus ? { deliveryStatus: dto.deliveryStatus } : {}),
     };
 
     const initialChangedAt = explicitEventDate || new Date();
